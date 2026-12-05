@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: nifty-quick-oi
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /health
+    envVars:
+      - key: SAHI_KEY_ID
+        sync: false
+      - key: SAHI_SECRET
+        sync: false
+      - key: SAHI_TOTP_SECRET
+        sync: false
