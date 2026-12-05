@@ -1,4 +1,195 @@
+import json
+import os
+import threading
+import time
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
 
+from sahiapi import SahiAPI
+
+UNDERLYING_ID = 10854
+REFRESH_SECONDS = 30
+PORT = int(os.environ.get("PORT", "10000"))
+
+state = {
+    "connected": False,
+    "error": "Starting",
+    "updated": None,
+    "expiry": None,
+    "last_price": None,
+    "atm": None,
+    "pcr": None,
+    "ce_total": 0,
+    "pe_total": 0,
+    "rows": [],
+    "timeframes": {},
+}
+
+history = []
+lock = threading.Lock()
+api = None
+
+PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#32106b">
+<title>NIFTY Quick OI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5fa;color:#171323;font:15px Arial,sans-serif}
+header{background:linear-gradient(120deg,#26004d,#5b16a8);color:white;padding:18px 16px}
+h1{font-size:23px;margin:0}.sub{opacity:.8;font-size:12px;margin-top:5px}
+main{max-width:900px;margin:auto;padding:14px}
+.panel{background:white;border:1px solid #e7e2ed;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #24103a0a}
+.top{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.label{font-size:12px;color:#716b7b}.value{font-size:23px;font-weight:700;margin-top:5px}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.metric{background:#faf9fc;border:1px solid #eeeaf2;border-radius:12px;padding:12px}
+.green{color:#087b42}.red{color:#c52b2b}.purple{color:#50118c}
+h2{font-size:18px;margin:4px 0 12px}
+.tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+button{border:1px solid #d8d1e1;background:white;border-radius:22px;padding:9px 18px;font-weight:700}
+button.active{background:#50118c;color:white;border-color:#50118c}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sum{border-radius:12px;padding:12px;background:#faf9fc}
+.tablewrap{overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:500px;font-size:13px}
+th,td{padding:10px 7px;text-align:right;border-bottom:1px solid #eee}
+th{color:#6f6878;font-weight:600}
+th:nth-child(3),td:nth-child(3){text-align:center}
+.atm{background:#f1eaff;font-weight:700}
+.status{font-size:12px;color:#6d6677;overflow-wrap:anywhere}
+@media(min-width:650px){.metrics{grid-template-columns:repeat(4,1fr)}}
+/* Mobile: fit all five option-chain columns on screen without horizontal scrolling. */
+@media(max-width:480px){
+  main{padding:8px}
+  .panel{padding:10px;border-radius:12px}
+  h2{font-size:16px}
+  .tablewrap{overflow-x:hidden}
+  table{width:100%;min-width:0;table-layout:fixed;font-size:10px}
+  th,td{padding:9px 1px;font-size:10px;white-space:nowrap;letter-spacing:-.25px}
+  th:nth-child(1),td:nth-child(1){width:21%}
+  th:nth-child(2),td:nth-child(2){width:17%}
+  th:nth-child(3),td:nth-child(3){width:24%}
+  th:nth-child(4),td:nth-child(4){width:17%}
+  th:nth-child(5),td:nth-child(5){width:21%}
+  .label{font-size:10px}
+  .value{font-size:19px}
+}
+</style>
+</head>
+<body>
+<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · SAHI Market Data · Refresh every 30 seconds</div></header>
+<main>
+<section class="panel">
+<div class="top">
+<div><div class="label">NIFTY 50 SPOT</div><div class="value" id="spot">—</div></div>
+<div><div class="label">EXPIRY</div><div class="value" id="expiry">—</div></div>
+</div>
+<div class="metrics" style="margin-top:14px">
+<div class="metric"><div class="label">ATM STRIKE</div><div class="value purple" id="atm">—</div></div>
+<div class="metric"><div class="label">PCR (TOTAL OI)</div><div class="value purple" id="pcr">—</div></div>
+<div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
+<div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
+</div></section>
+<section class="panel"><h2>Change in Open Interest</h2>
+<div class="tabs">
+<button data-t="2" class="active" onclick="choose(2)">2 Min</button>
+<button data-t="3" onclick="choose(3)">3 Min</button>
+<button data-t="5" onclick="choose(5)">5 Min</button>
+</div>
+<div class="summary">
+<div class="sum"><div class="label red">CALL OI CHANGE (ALL STRIKES)</div><div class="value red" id="callDelta">—</div></div>
+<div class="sum"><div class="label green">PUT OI CHANGE (ALL STRIKES)</div><div class="value green" id="putDelta">—</div></div>
+</div></section>
+<section class="panel"><h2>ATM ± 5 Strikes</h2>
+<div class="tablewrap"><table><thead><tr>
+<th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
+</tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
+</section>
+<section class="panel status" id="status">Connecting to SAHI…</section>
+<div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
+</main>
+<script>
+let tf=2,latest=null;
+const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
+const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
+function choose(t){
+ tf=t;
+ document.querySelectorAll('button[data-t]').forEach(b=>b.classList.toggle('active',Number(b.dataset.t)===t));
+ render();
+}
+function render(){
+ if(!latest)return;
+ const d=latest;
+ ['spot','expiry','atm','pcr','ce','pe'].forEach(k=>document.getElementById(k).textContent=fmt(d[k]));
+ const totals=d.timeframes?.[String(tf)]||{};
+ document.getElementById('callDelta').textContent=signed(totals.ce);
+ document.getElementById('putDelta').textContent=signed(totals.pe);
+ document.getElementById('rows').innerHTML=(d.rows||[]).map(r=>
+ `<tr class="${r.is_atm?'atm':''}"><td class="red">${fmt(r.ce_oi)}</td><td class="red">${signed(r['ce_'+tf+'m'])}</td><td>${fmt(r.strike)}</td><td class="green">${signed(r['pe_'+tf+'m'])}</td><td class="green">${fmt(r.pe_oi)}</td></tr>`
+ ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
+ document.getElementById('status').textContent=(d.connected?'CONNECTED':'NOT CONNECTED')+
+ ' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'');
+}
+async function load(){
+ try{latest=await(await fetch('/data',{cache:'no-store'})).json();render();}
+ catch(e){document.getElementById('status').textContent='Dashboard connection error: '+e;}
+}
+load();setInterval(load,5000);
+</script>
+</body>
+</html>"""
+
+def number(value):
+    try:
+        return float(value) if value is not None else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+def make_api():
+    key_id = os.environ["SAHI_KEY_ID"].strip()
+    secret = os.environ["SAHI_SECRET"].strip()
+
+    # Preferred for unattended hosting: Base32 TOTP seed from authenticator setup.
+    # Do not put the changing 6-digit authenticator code in SAHI_TOTP_SECRET.
+    totp_seed = os.environ.get("SAHI_TOTP_SECRET", "").strip()
+    totp_code = os.environ.get("SAHI_TOTP_CODE", "").strip()
+    totp = None
+
+    if totp_seed:
+        import pyotp
+        totp = pyotp.TOTP(totp_seed.replace(" ", "").upper()).now()
+    elif totp_code:
+        # A 6-digit code is only a temporary login code; it cannot refresh by itself.
+        totp = totp_code
+
+    return SahiAPI.from_credentials(
+        key_id,
+        secret,
+        totp=totp,
+        scopes=[SahiAPI.SCOPE_MARKETDATA_READ],
+    )
+
+def get_leg_oi(leg):
+    if not isinstance(leg, dict):
+        return 0.0
+    return number(leg.get("open_interest"))
+
+def poll_loop():
+    global api
+    while True:
+        try:
+            if api is None:
+                api = make_api()
+
+            chain = api.get_option_chain(UNDERLYING_ID)
+            raw_ltp = number(chain.get("last_price"))
+            # Sahi prices and strikes are paise; dashboard displays rupees.
+            spot = raw_ltp / 100 if raw_ltp else None
 
             now = time.time()
             parsed = []
@@ -127,3 +318,4 @@ def main():
     server.serve_forever()
 
 if __name__ == "__main__":
+    main()
