@@ -193,13 +193,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 def main():
-    required = ("SAHI_KEY_ID", "SAHI_SECRET")
-    missing = [k for k in required if not os.environ.get(k)]
-    if missing:
-        raise SystemExit("Missing environment variables: " + ", ".join(missing))
-    threading.Thread(target=poll_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"NIFTY Quick OI listening on port {PORT}")
+    print(f"NIFTY Quick OI dashboard listening on port {PORT}", flush=True)
+    threading.Thread(target=poll_loop, daemon=True).start()
     server.serve_forever()
 
 if __name__ == "__main__":
