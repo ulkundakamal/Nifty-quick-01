@@ -65,19 +65,31 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 @media(min-width:650px){.metrics{grid-template-columns:repeat(4,1fr)}}
 /* Mobile: fit all five option-chain columns on screen without horizontal scrolling. */
 @media(max-width:480px){
-  main{padding:8px}
-  .panel{padding:10px;border-radius:12px}
-  h2{font-size:16px}
+  /* Compact vertical layout: show more dashboard content on one phone screen. */
+  header{padding:10px 12px}
+  h1{font-size:19px}
+  .sub{font-size:10px;margin-top:3px}
+  main{padding:6px}
+  .panel{padding:8px;margin-bottom:7px;border-radius:11px}
+  h2{font-size:15px;margin:2px 0 7px}
+  .top{gap:6px}
+  .metrics{gap:6px;margin-top:8px!important}
+  .metric{padding:8px;border-radius:10px}
+  .label{font-size:9px;line-height:1.2}
+  .value{font-size:17px;margin-top:3px}
+  .tabs{gap:6px;margin:6px 0}
+  button{padding:6px 13px;font-size:12px}
+  .summary{gap:6px}
+  .sum{padding:8px;border-radius:9px}
   .tablewrap{overflow-x:hidden}
-  table{width:100%;min-width:0;table-layout:fixed;font-size:10px}
-  th,td{padding:9px 1px;font-size:10px;white-space:nowrap;letter-spacing:-.25px}
+  table{width:100%;min-width:0;table-layout:fixed;font-size:9px}
+  th,td{padding:6px 1px;font-size:9px;white-space:nowrap;letter-spacing:-.35px}
   th:nth-child(1),td:nth-child(1){width:21%}
   th:nth-child(2),td:nth-child(2){width:17%}
   th:nth-child(3),td:nth-child(3){width:24%}
   th:nth-child(4),td:nth-child(4){width:17%}
   th:nth-child(5),td:nth-child(5){width:21%}
-  .label{font-size:10px}
-  .value{font-size:19px}
+  .status{font-size:10px}
 }
 </style>
 </head>
