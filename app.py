@@ -129,6 +129,18 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 let tf=2,latest=null;
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
+const setText=(id,t)=>{document.getElementById(id).textContent=t;};
+function fmtExpiry(v){
+ if(v==null||v==='')return '—';
+ let dt;
+ if(typeof v==='number'||/^\d+$/.test(String(v))){
+  let n=Number(v); if(n<1e11)n*=1000; dt=new Date(n);
+ }else{
+  dt=new Date(v);
+ }
+ if(isNaN(dt.getTime()))return String(v);
+ return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
+}
 function choose(t){
  tf=t;
  document.querySelectorAll('button[data-t]').forEach(b=>b.classList.toggle('active',Number(b.dataset.t)===t));
@@ -137,15 +149,20 @@ function choose(t){
 function render(){
  if(!latest)return;
  const d=latest;
- ['spot','expiry','atm','pcr','ce','pe'].forEach(k=>document.getElementById(k).textContent=fmt(d[k]));
+ setText('spot',fmt(d.last_price));
+ setText('expiry',fmtExpiry(d.expiry));
+ setText('atm',fmt(d.atm));
+ setText('pcr',fmt(d.pcr));
+ setText('ce',fmt(d.ce_total));
+ setText('pe',fmt(d.pe_total));
  const totals=d.timeframes?.[String(tf)]||{};
- document.getElementById('callDelta').textContent=signed(totals.ce);
- document.getElementById('putDelta').textContent=signed(totals.pe);
+ setText('callDelta',signed(totals.ce));
+ setText('putDelta',signed(totals.pe));
  document.getElementById('rows').innerHTML=(d.rows||[]).map(r=>
  `<tr class="${r.is_atm?'atm':''}"><td class="red">${fmt(r.ce_oi)}</td><td class="red">${signed(r['ce_'+tf+'m'])}</td><td>${fmt(r.strike)}</td><td class="green">${signed(r['pe_'+tf+'m'])}</td><td class="green">${fmt(r.pe_oi)}</td></tr>`
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
- document.getElementById('status').textContent=(d.connected?'CONNECTED':'NOT CONNECTED')+
- ' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'');
+ setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+
+ ' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:''));
 }
 async function load(){
  try{latest=await(await fetch('/data',{cache:'no-store'})).json();render();}
