@@ -108,6 +108,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 .dayp .sum{padding:8px 12px}
 .dayp .value{font-size:19px;margin-top:2px}
 .pctsm{font-size:11px;font-weight:400;color:#716b7b}
+.nt{min-width:0}
+.nt th,.nt td{text-align:center!important;width:33.3%!important}
 .tl{font-size:11px;margin-top:4px;line-height:1.35}
 @media(min-width:650px){.metrics{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:480px){
@@ -129,6 +131,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   .dayp .sum{padding:6px 8px}
   .dayp .value{font-size:15px}
   .pctsm{font-size:9px}
+  .nt th,.nt td{font-size:12px;padding:6px 2px;letter-spacing:0}
   .tl{font-size:9.5px;margin-top:3px}
   button{padding:6px 13px;font-size:12px}
   .summary{gap:6px}
@@ -168,6 +171,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div><div id="dayCeTop" class="red"></div></div>
 <div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div><div id="dayPeTop" class="green"></div></div>
 </div>
+</section>
+<section class="panel dayp"><h2>Strike-wise OI Change <span class="status">(today · 2 below, ATM, 2 above)</span></h2>
+<div class="tablewrap"><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
 </section>
 <section class="panel"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
@@ -361,6 +367,10 @@ function render(){
  document.getElementById('dayCeTop').innerHTML=topLine(tp.ce_add,'Added:')+topLine(tp.ce_red,'Reduced:');
  document.getElementById('dayPeTop').innerHTML=topLine(tp.pe_add,'Added:')+topLine(tp.pe_red,'Reduced:');
  setText('maxPain',fmt(cd.max_pain));
+ const cc=v=>(v==null||v===0)?'':(v>0?'red':'green');
+ const rr=cd.rows||[],ai=rr.findIndex(r=>r.is_atm);
+ const sl=ai<0?[]:rr.slice(Math.max(0,ai-2),ai+3);
+ document.getElementById('nearBody').innerHTML=sl.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'"><td class="'+cc(r.ce_day)+'">'+signed(r.ce_day)+'</td><td>'+fmt(r.strike)+'</td><td class="'+cc(r.pe_day)+'">'+signed(r.pe_day)+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>';
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
