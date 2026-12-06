@@ -173,6 +173,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <body>
 <header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · SAHI Market Data · Refresh every 30 seconds</div></header>
 <main>
+<div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
 <div id="alertBox"></div>
 <section class="panel" id="topPanel">
 <span id="expiry" style="display:none"></span><span id="atm" style="display:none"></span>
@@ -182,7 +183,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="metric tg" id="m_pcr" onclick="mTog('pcr')"><div class="label">PCR (TOTAL OI) <span class="ar">▼</span></div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
-</div></section>
+</div>
+<div id="lvlLine" style="margin-top:8px;font-size:11px;line-height:1.5;display:flex;justify-content:space-between;gap:8px"></div>
+</section>
 <section class="panel dayp"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
 <div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div><div id="dayCeTop" class="red"></div></div>
@@ -374,6 +377,27 @@ function renderPrice(cd){
  head.innerHTML='<tr><th>CE Vol</th><th>CE LTP</th><th>STRIKE</th><th>PE LTP</th><th>PE Vol</th></tr>';
  body.innerHTML=rows.map(r=>{const c=legCells(r,'ce'),p=legCells(r,'pe');return '<tr class="'+(r.is_atm?'atm':'')+'">'+c[0]+c[1]+'<td>'+fmt(r.strike)+'</td>'+p[0]+p[1]+'</tr>';}).join('');
 }
+function lvlRender(cd){
+ const el=document.getElementById('lvlLine'),rows=cd.rows||[],sp=cd.spot;
+ if(!sp||!rows.length){el.innerHTML='';return;}
+ let R=null,S=null;
+ rows.forEach(r=>(r.tags||[]).forEach(t=>{
+  if(t.side==='R'&&r.strike>=sp&&(!R||r.strike<R.s))R={s:r.strike,g:t.grade};
+  if(t.side==='S'&&r.strike<=sp&&(!S||r.strike>S.s))S={s:r.strike,g:t.grade};
+ }));
+ const f=v=>Math.round(Math.abs(v)).toLocaleString('en-IN');
+ el.innerHTML='<div class="red"><b>'+(R?'Resistance '+fmt(R.s)+'</b> ('+R.g+') · '+f(R.s-sp)+' pts above':'Resistance —</b>')+'</div><div class="green" style="text-align:right"><b>'+(S?'Support '+fmt(S.s)+'</b> ('+S.g+') · '+f(sp-S.s)+' pts below':'Support —</b>')+'</div>';
+}
+function checkStale(){
+ const b=document.getElementById('warnBox');if(!b)return;
+ if(!latest){b.style.display='none';return;}
+ const age=latest.updated_ts?(Date.now()/1000-latest.updated_ts):0;
+ let m='';
+ if(latest.connected===false)m='⚠ SAHI not connected — data may be old. '+(latest.error||'');
+ else if(age>120)m='⚠ Data is '+Math.round(age/60)+' min old — server may be sleeping or not updating.';
+ b.textContent=m;b.style.display=m?'block':'none';
+}
+setInterval(checkStale,5000);
 function checkAlert(cd){
  const box=document.getElementById('alertBox');
  const am=document.getElementById('alertMin').value;
@@ -403,8 +427,10 @@ function render(){
  if(!latest)return;
  const d=latest;
  setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'')+(d.note?' · '+d.note:''));
+ checkStale();
  const cd=curData();
  if(!cd)return;
+ lvlRender(cd);
  const lateT=(cd.day&&cd.day.late)?cd.day.since:((cd.pcr_chg&&cd.pcr_chg.late)?cd.pcr_chg.since:null);
  if(lateT)setText('status',document.getElementById('status').textContent+' · Note: counting started '+lateT+' (service started after 09:15)');
  const bar=document.getElementById('expBar');
@@ -907,6 +933,7 @@ def poll_loop():
                     error="",
                     note=extra_state["note"],
                     updated=datetime.now(IST).strftime("%d-%b %Y %H:%M:%S"),
+                    updated_ts=time.time(),
                     expiries=[{"key": k, "raw": data[k]["expiry"]} for k in order],
                     data=data,
                 )
