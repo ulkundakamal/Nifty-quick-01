@@ -83,6 +83,9 @@ main{max-width:900px;margin:auto;padding:14px}
 .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .metric{background:#faf9fc;border:1px solid #eeeaf2;border-radius:12px;padding:12px}
 .green{color:#087b42}.red{color:#c52b2b}.purple{color:#50118c}
+.tg{cursor:pointer;user-select:none}
+.tg.shut .value,.tg.shut #pcrChg{display:none}
+.tg.shut .ar{font-size:0}.tg.shut .ar::after{content:"▶";font-size:11px}
 h2{font-size:18px;margin:4px 0 12px}
 .tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
 button{border:1px solid #d8d1e1;background:white;border-radius:22px;padding:9px 18px;font-weight:700}
@@ -162,8 +165,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </div>
 <div class="tabs" id="expBar"></div>
 <div class="metrics" style="margin-top:10px">
-<div class="metric"><div class="label">ATM STRIKE</div><div class="value purple" id="atm">—</div></div>
-<div class="metric"><div class="label">PCR (TOTAL OI)</div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
+<div class="metric tg" id="m_atm" onclick="mTog('atm')"><div class="label">ATM STRIKE <span class="ar">▼</span></div><div class="value purple" id="atm">—</div></div>
+<div class="metric tg" id="m_pcr" onclick="mTog('pcr')"><div class="label">PCR (TOTAL OI) <span class="ar">▼</span></div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div></section>
@@ -221,6 +224,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
 </main>
 <script>
+function mTog(k){var e=document.getElementById('m_'+k);e.classList.toggle('shut');try{localStorage.setItem('m_'+k,e.classList.contains('shut')?'0':'1')}catch(x){}}
+try{['atm','pcr'].forEach(function(k){if(localStorage.getItem('m_'+k)==='0')document.addEventListener('DOMContentLoaded',function(){document.getElementById('m_'+k).classList.add('shut')})})}catch(e){}
 function swTog(){var b=document.getElementById('swB'),a=document.getElementById('swA'),h=b.style.display==='none';b.style.display=h?'':'none';a.textContent=h?'▼':'▶';try{localStorage.setItem('swOpen',h?'1':'0')}catch(e){}}
 try{if(localStorage.getItem('swOpen')==='0'){document.addEventListener('DOMContentLoaded',swTog)}}catch(e){}
 
