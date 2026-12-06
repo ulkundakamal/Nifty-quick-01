@@ -204,16 +204,18 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="alertBox"></div>
 <section class="panel" id="topPanel">
 <span id="expiry" style="display:none"></span><span id="atm" style="display:none"></span>
-<div class="tabs" id="idxBar"></div>
-<div class="tabs" id="expBar"></div>
+<div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between">
+<div style="flex:0 0 auto"><div class="tabs" id="idxBar"></div>
+<div class="tabs" id="expBar"></div></div>
+<div style="flex:1;min-width:0;text-align:right;margin-top:6px"><div id="mood" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none"></div>
+<div id="lvlLine" style="margin-top:4px;font-size:10.5px;line-height:1.4"></div></div>
+</div>
 <div class="metrics" style="margin-top:10px">
 <div class="metric tg" id="m_spot" onclick="mTog('spot')"><div class="label">NIFTY 50 SPOT <span class="ar">▼</span></div><div class="value purple" id="spot">—</div><div class="label" id="spotChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric tg" id="m_pcr" onclick="mTog('pcr')"><div class="label">PCR (TOTAL OI) <span class="ar">▼</span></div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div>
-<div id="mood" style="margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.4;display:none"></div>
-<div id="lvlLine" style="margin-top:8px;font-size:11px;line-height:1.5;display:flex;justify-content:space-between;gap:8px"></div>
 </section>
 <section class="panel dayp" id="pTod"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
@@ -452,11 +454,11 @@ function moodRender(cd){
  const t=cd.timeframes&&cd.timeframes['15'];
  if(t&&t.ce!=null){const d=(t.pe||0)-(t.ce||0);if(d>0&&Math.abs(d)>Math.abs(t.ce||0)*0.2){sc_++;why.push('15m: Put side stronger');}else if(d<0&&Math.abs(d)>Math.abs(t.pe||0)*0.2){sc_--;why.push('15m: Call side stronger');}}
  let name,bg,col;
- if(sc_>=2){name='BULLISH (তেজি)';bg='#dff3e6';col='#087b42';}
- else if(sc_<=-2){name='BEARISH (মন্দা)';bg='#fbe0e0';col='#c52b2b';}
- else{name='SIDEWAYS (পাশাপাশি)';bg='#fff3cd';col='#8a6200';}
- el.style.display='block';el.style.background=bg;el.style.color=col;
- el.innerHTML='<b style="font-size:14px">'+name+'</b> <span style="opacity:.8">· score '+(sc_>0?'+':'')+sc_+'</span><div style="font-size:10.5px;margin-top:2px">'+(why.length?why.join(' · '):'No clear signal')+' · indicative only</div>';
+ if(sc_>=2){name='BULLISH';bg='#dff3e6';col='#087b42';}
+ else if(sc_<=-2){name='BEARISH';bg='#fbe0e0';col='#c52b2b';}
+ else{name='SIDEWAYS';bg='#fff3cd';col='#8a6200';}
+ el.style.display='inline-block';el.style.background=bg;el.style.color=col;
+ el.innerHTML='<b style="font-size:12px">'+name+'</b> <span style="opacity:.8">· '+(sc_>0?'+':'')+sc_+'</span>';
 }
 function lvlRender(cd){
  const el=document.getElementById('lvlLine'),rows=cd.rows||[],sp=cd.spot;
@@ -467,7 +469,7 @@ function lvlRender(cd){
   if(t.side==='S'&&r.strike<=sp&&(!S||r.strike>S.s))S={s:r.strike,g:t.grade};
  }));
  const f=v=>Math.round(Math.abs(v)).toLocaleString('en-IN');
- el.innerHTML='<div class="red"><b>'+(R?'Resistance '+fmt(R.s)+'</b> ('+R.g+') · '+f(R.s-sp)+' pts above':'Resistance —</b>')+'</div><div class="green" style="text-align:right"><b>'+(S?'Support '+fmt(S.s)+'</b> ('+S.g+') · '+f(sp-S.s)+' pts below':'Support —</b>')+'</div>';
+ el.innerHTML='<div class="red"><b>'+(R?'Resistance '+fmt(R.s)+'</b> ('+R.g+') · '+f(R.s-sp)+' pts above':'Resistance —</b>')+'</div><div class="green"><b>'+(S?'Support '+fmt(S.s)+'</b> ('+S.g+') · '+f(sp-S.s)+' pts below':'Support —</b>')+'</div>';
 }
 function checkStale(){
  const b=document.getElementById('warnBox');if(!b)return;
