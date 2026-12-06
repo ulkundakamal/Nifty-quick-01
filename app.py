@@ -5,6 +5,7 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -13,7 +14,7 @@ from sahiapi import SahiAPI
 
 UNDERLYING_ID = 10854
 REFRESH_SECONDS = 30
-EXTRA_EXPIRIES = 1      # how many extra (later) expiries to try to load besides the nearest
+EXTRA_EXPIRIES = 6      # how many extra (later) expiries to try to load besides the nearest
 LEVEL_RANGE = 500       # support/resistance strength is judged within +/- this many points of ATM
 STRONG_RATIO = 0.8      # OI >= 80% of the window's highest OI  -> Strong
 MEDIUM_RATIO = 0.5      # OI >= 50% of the window's highest OI  -> Medium
@@ -269,6 +270,17 @@ function pickExp(k){
  try{localStorage.setItem('exp',k);}catch(e){}
  render();
 }
+function openExp(list){
+ let o=document.getElementById('expSheet');if(o)o.remove();
+ o=document.createElement('div');o.id='expSheet';
+ o.style.cssText='position:fixed;inset:0;background:#0007;z-index:50;display:flex;align-items:flex-end';
+ const box=document.createElement('div');
+ box.style.cssText='background:#fff;width:100%;border-radius:18px 18px 0 0;padding:14px 16px 22px;max-height:75vh;overflow:auto';
+ box.innerHTML='<div style="font-size:17px;font-weight:700;margin-bottom:6px">Select expiry date</div>'+list.map(e=>'<div data-k="'+String(e.key).replace(/"/g,'')+'" style="display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #eee;font-size:15px;cursor:pointer"><span style="width:18px;height:18px;border-radius:50%;border:2px solid #0a8f6a;display:inline-block;'+(e.key===sel?'background:radial-gradient(#0a8f6a 45%,#fff 50%)':'')+'"></span>'+fmtExpiry(e.raw)+'</div>').join('');
+ o.appendChild(box);document.body.appendChild(o);
+ o.onclick=ev=>{if(ev.target===o)o.remove();};
+ box.querySelectorAll('[data-k]').forEach((r,i)=>{r.onclick=()=>{o.remove();pickExp(list[i].key);};});
+}
 function curData(){
  if(!latest||!latest.data)return null;
  const list=latest.expiries||[];
@@ -358,8 +370,10 @@ function render(){
  if(lateT)setText('status',document.getElementById('status').textContent+' · Note: counting started '+lateT+' (service started after 09:15)');
  const bar=document.getElementById('expBar');
  const list=d.expiries||[];
- bar.innerHTML=list.length>1?list.map(e=>'<button data-k="'+String(e.key).replace(/"/g,'')+'" class="'+(e.key===sel?'active':'')+'">'+fmtExpiry(e.raw)+'</button>').join(''):'';
- bar.querySelectorAll('button').forEach((b,i)=>{b.onclick=()=>pickExp(list[i].key);});
+ const curE=list.find(e=>e.key===sel);
+ bar.innerHTML=list.length>1?'<button id="expBtn" class="expb">'+(curE?fmtExpiry(curE.raw):'—')+' ▼</button>':'';
+ const eb=document.getElementById('expBtn');
+ if(eb)eb.onclick=()=>openExp(list);
  setText('spot',fmt(cd.spot));
  setText('expiry',fmtExpiry(cd.expiry));
  setText('atm',fmt(cd.atm));
@@ -530,8 +544,11 @@ def chain_key(chain):
     return str(chain.get("expiry"))
 
 
+exp_cache = {"list": [], "at": 0.0}
+
+
 def fetch_chains(api):
-    """Nearest expiry always; one more expiry only if the SDK allows it (all guarded)."""
+    """Nearest expiry always; later expiries (up to EXTRA_EXPIRIES) if the SDK allows it."""
     chain0 = api.get_option_chain(UNDERLYING_ID)
     chains = [chain0]
     if not EXTRA_EXPIRIES or not extra_state["enabled"]:
@@ -543,31 +560,31 @@ def fetch_chains(api):
         if not exp_param or not exp_fn:
             raise RuntimeError("SDK has no expiry parameter or method")
         k0 = chain_key(chain0)
-        extra = None
-        value = extra_state["value"]
-        if value is not None:
+        if not exp_cache["list"] or time.time() - exp_cache["at"] > 600:
+            exp_cache["list"] = extract_expiries(flex_call(exp_fn, UNDERLYING_ID))
+            exp_cache["at"] = time.time()
+        wanted = exp_cache["list"][:EXTRA_EXPIRIES + 1]
+
+        def one(e):
             try:
-                c = api.get_option_chain(UNDERLYING_ID, **{exp_param: value})
-                if chain_key(c) != k0 and (c.get("strikes") or []):
-                    extra = c
+                return api.get_option_chain(UNDERLYING_ID, **{exp_param: e})
             except Exception:
-                extra = None
-        if extra is None:
-            exps = extract_expiries(flex_call(exp_fn, UNDERLYING_ID))
-            for e in exps[:6]:
-                c = api.get_option_chain(UNDERLYING_ID, **{exp_param: e})
-                if chain_key(c) != k0 and (c.get("strikes") or []):
-                    extra_state["value"] = e
-                    extra = c
-                    break
-        if extra is None:
+                return None
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(one, wanted))
+        seen = {k0}
+        for c in results:
+            if c and (c.get("strikes") or []) and chain_key(c) not in seen:
+                seen.add(chain_key(c))
+                chains.append(c)
+        if len(chains) < 2:
             raise RuntimeError("no second expiry found")
-        chains.append(extra)
         extra_state["fails"] = 0
         extra_state["note"] = ""
     except Exception as exc:
+        exp_cache["list"] = []
         extra_state["fails"] += 1
-        extra_state["value"] = None
         extra_state["note"] = f"Extra expiry unavailable: {type(exc).__name__}: {exc}"[:200]
         if extra_state["fails"] >= 5:
             extra_state["enabled"] = False  # stop trying until restart
