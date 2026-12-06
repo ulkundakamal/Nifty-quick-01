@@ -294,6 +294,16 @@ function curData(){
  if(!sel||!latest.data[sel]) sel=list.length?list[0].key:null;
  return sel?latest.data[sel]:null;
 }
+let barSel=null;
+function pickBar(k){barSel=(barSel===k)?null:k;render();}
+function barTip(rows){
+ if(barSel==null)return '<div class="status">Tap a strike to see its OI details.</div>';
+ const r=rows.find(x=>x.strike===barSel);if(!r)return '';
+ const t=tk(),lab=t==='day'?'since 09:15':(tf>=60?(tf/60)+' hr':tf+' min');
+ const cc=v=>(v==null||v===0)?'':(v>0?'red':'green'),pc=v=>(v==null||v===0)?'':(v>0?'green':'red');
+ const ro=(a,b,c)=>'<div style="display:flex;justify-content:space-between;padding:3px 0"><span>'+a+'</span><b class="'+c+'">'+b+'</b></div>';
+ return '<div style="background:#faf9fc;border:1px solid #e7e2ed;border-radius:12px;padding:8px 12px;font-size:12px"><div style="font-weight:700;margin-bottom:3px">Strike '+fmt(r.strike)+'</div>'+ro('Call OI now',fmt(r.ce),'red')+ro('Call OI change ('+lab+')',signed(r['ce_'+t]),cc(r['ce_'+t]))+ro('Call OI vs prev day',signed(r.ce_pd),cc(r.ce_pd))+'<div style="height:6px"></div>'+ro('Put OI now',fmt(r.pe),'green')+ro('Put OI change ('+lab+')',signed(r['pe_'+t]),pc(r['pe_'+t]))+ro('Put OI vs prev day',signed(r.pe_pd),pc(r.pe_pd))+'</div>';
+}
 function barChart(rows,atm){
  if(!rows||!rows.length)return '<div class="status">No data</div>';
  const W=340,H=170,pl=4,pb=22,pt=8,n=rows.length;
@@ -303,8 +313,10 @@ function barChart(rows,atm){
  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">';
  rows.forEach((r,i)=>{
   const x=pl+i*gw,hc=(r.ce/max)*area,hp=(r.pe/max)*area;
+  if(r.strike===barSel)s+='<rect x="'+x+'" y="0" width="'+gw+'" height="'+(H-pb+2)+'" fill="#50118c" opacity=".12"/>';
   s+='<rect x="'+(x+gw*0.08)+'" y="'+(H-pb-hc)+'" width="'+bw+'" height="'+hc+'" fill="#c52b2b"/>';
   s+='<rect x="'+(x+gw*0.08+bw+1)+'" y="'+(H-pb-hp)+'" width="'+bw+'" height="'+hp+'" fill="#087b42"/>';
+  s+='<rect x="'+x+'" y="0" width="'+gw+'" height="'+H+'" fill="transparent" onclick="pickBar('+r.strike+')" style="cursor:pointer"/>';
   if((i-ai)%2===0){
    const isAtm=r.strike===atm;
    s+='<text x="'+(x+gw/2)+'" y="'+(H-8)+'" font-size="7.5" text-anchor="middle" fill="'+(isAtm?'#50118c':'#6f6878')+'" font-weight="'+(isAtm?700:400)+'">'+r.strike+'</text>';
@@ -442,7 +454,7 @@ function render(){
  '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tk()])+'</td><td>'+fmt(r.strike)+tagHtml(r)+'</td><td class="green">'+signed(r['pe_'+tk()])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
  renderPrice(cd);
- document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm);
+ document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm)+'<div style="margin-top:6px">'+barTip(cd.chart||[])+'</div>';
  document.getElementById('pcrChart').innerHTML=lineChart(cd.trend);
  checkAlert(cd);
 }
@@ -794,8 +806,22 @@ def process_chain(chain, key, now):
     chart = []
     if ordered and atm is not None:
         idx = next((i for i, r in enumerate(ordered) if r["strike"] == atm), 0)
-        chart = [{"strike": r["strike"], "ce": r["ce_oi"], "pe": r["pe_oi"]}
-                 for r in ordered[max(0, idx - 7): idx + 8]]
+        chart = []
+        bsn2 = base["snap"] if base is not None else None
+        for r in ordered[max(0, idx - 7): idx + 8]:
+            item = {"strike": r["strike"], "ce": r["ce_oi"], "pe": r["pe_oi"],
+                    "ce_pd": (r["ce_oi"] - r["ce_poi"]) if r.get("ce_poi") is not None else None,
+                    "pe_pd": (r["pe_oi"] - r["pe_poi"]) if r.get("pe_poi") is not None else None}
+            for minutes in WINDOWS:
+                item[f"ce_{minutes}m"] = delta(r["strike"], "ce", minutes * 60)
+                item[f"pe_{minutes}m"] = delta(r["strike"], "pe", minutes * 60)
+            k2 = str(int(r["strike"])) if float(r["strike"]).is_integer() else str(r["strike"])
+            if bsn2 is not None and k2 in bsn2 and k2 in snapshot:
+                item["ce_day"] = snapshot[k2]["ce"] - bsn2[k2]["ce"]
+                item["pe_day"] = snapshot[k2]["pe"] - bsn2[k2]["pe"]
+            else:
+                item["ce_day"] = item["pe_day"] = None
+            chart.append(item)
 
     pcr = round(pe_total / ce_total, 3) if ce_total else None
 
