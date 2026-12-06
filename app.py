@@ -164,6 +164,10 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   #topPanel #spotChg,#topPanel #pcrChg{font-size:8.5px!important;margin-top:1px!important}
   #topPanel .tabs button{font-size:10.5px;padding:6px 12px}
 }
+.pt{min-width:0}
+.pt th,.pt td{text-align:center!important;padding:6px 2px;font-size:11px;width:auto!important}
+.pt .tag{font-size:8px}
+.pt .pctsm{display:block;font-size:9px}
 </style>
 </head>
 <body>
@@ -209,8 +213,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
 </tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
 </section>
-<section class="panel"><h2>Price · Volume · IV</h2>
+<section class="panel"><h2>Price · Volume · Build-up <span class="status">(vs previous close)</span></h2>
 <div id="priceMsg" class="status"></div>
+<div class="status" style="margin-bottom:4px">Long Build-up = price↑ OI↑ · Short Build-up = price↓ OI↑ · Short Covering = price↑ OI↓ · Long Unwinding = price↓ OI↓. Indicative only.</div>
 <div class="tablewrap"><table class="pt"><thead id="priceHead"></thead><tbody id="priceBody"></tbody></table></div>
 </section>
 <section class="panel"><h2>OI by Strike (ATM ± 7)</h2>
@@ -322,19 +327,38 @@ function lineChart(pts){
   '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(pts[pts.length-1][0])+'</text>'+
   '</svg>';
 }
+function bu(r,s){
+ const l=r[s+'_ltp'],pc=r[s+'_pc'],oi=r[s+'_oi'],po=r[s+'_poi'];
+ if(l==null||pc==null||po==null||!l||!pc)return null;
+ const pu=l>pc,pd=l<pc,ou=oi>po,od=oi<po;
+ if(pu&&ou)return ['Long Build-up','green'];
+ if(pd&&ou)return ['Short Build-up','red'];
+ if(pu&&od)return ['Short Covering','green'];
+ if(pd&&od)return ['Long Unwinding','red'];
+ return null;
+}
+function legCells(r,s){
+ const l=r[s+'_ltp'],pc=r[s+'_pc'],v=r[s+'_vol'],bq=r[s+'_bq'],aq=r[s+'_aq'];
+ const pct=(l!=null&&pc)?(l-pc)/pc*100:null;
+ const cl=pct==null||pct===0?'':(pct>0?'green':'red');
+ const b=bu(r,s);
+ let ba='';
+ if(bq!=null&&aq!=null&&(bq||aq))ba='<div class="tag '+(bq>aq?'green':'red')+'">'+(bq>aq?'Buyers more':'Sellers more')+'</div>';
+ const ltpC='<td class="'+cl+'">'+(l==null?'—':l.toFixed(2))+(pct==null?'':'<div class="pctsm '+cl+'">'+(pct>0?'+':'')+pct.toFixed(1)+'%</div>')+(b?'<div class="tag '+b[1]+'">'+b[0]+'</div>':'')+'</td>';
+ const volC='<td>'+fmt(v)+ba+'</td>';
+ return s==='ce'?[volC,ltpC]:[ltpC,volC];
+}
 function renderPrice(cd){
  const rows=cd.rows||[];
- const has=k=>rows.some(r=>r[k]!=null);
- const cols=[['ce_iv','CE IV'],['ce_vol','CE Vol'],['ce_ltp','CE LTP'],['strike','STRIKE'],['pe_ltp','PE LTP'],['pe_vol','PE Vol'],['pe_iv','PE IV']].filter(c=>c[0]==='strike'||has(c[0]));
  const head=document.getElementById('priceHead'),body=document.getElementById('priceBody');
- if(cols.length<=1){
+ if(!rows.some(r=>r.ce_ltp!=null||r.pe_ltp!=null||r.ce_vol!=null||r.pe_vol!=null)){
   head.innerHTML='';body.innerHTML='';
-  setText('priceMsg','SAHI option chain response did not include price, volume or IV fields (open /raw to see the available fields).');
+  setText('priceMsg','SAHI response did not include price or volume.');
   return;
  }
  setText('priceMsg','');
- head.innerHTML='<tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr>';
- body.innerHTML=rows.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'">'+cols.map(c=>'<td>'+fmt(r[c[0]])+'</td>').join('')+'</tr>').join('');
+ head.innerHTML='<tr><th>CE Vol</th><th>CE LTP</th><th>STRIKE</th><th>PE LTP</th><th>PE Vol</th></tr>';
+ body.innerHTML=rows.map(r=>{const c=legCells(r,'ce'),p=legCells(r,'pe');return '<tr class="'+(r.is_atm?'atm':'')+'">'+c[0]+c[1]+'<td>'+fmt(r.strike)+'</td>'+p[0]+p[1]+'</tr>';}).join('');
 }
 function checkAlert(cd){
  const box=document.getElementById('alertBox');
@@ -448,8 +472,8 @@ def num_or_none(value):
         return None
 
 
-LTP_KEYS = ("ltp", "last_price", "last_traded_price", "lp")
-VOL_KEYS = ("volume", "vol", "total_volume", "traded_volume", "total_traded_volume")
+LTP_KEYS = ("last_trade_price", "ltp", "last_price", "last_traded_price", "lp")
+VOL_KEYS = ("volume_today", "volume", "vol", "total_volume", "traded_volume", "total_traded_volume")
 IV_KEYS = ("iv", "implied_volatility", "impliedVolatility")
 
 
@@ -464,13 +488,17 @@ def pick(leg, keys):
 def leg_info(leg):
     """OI is known to exist; price/volume/IV are read only if the response has them."""
     if not isinstance(leg, dict):
-        return {"oi": 0.0, "ltp": None, "vol": None, "iv": None}
+        return {"oi": 0.0, "ltp": None, "vol": None, "iv": None, "pc": None, "poi": None, "bq": None, "aq": None}
     ltp = num_or_none(pick(leg, LTP_KEYS))
     return {
         "oi": number(leg.get("open_interest")),
         "ltp": ltp / 100 if ltp is not None else None,  # SAHI prices are in paise
         "vol": num_or_none(pick(leg, VOL_KEYS)),
         "iv": num_or_none(pick(leg, IV_KEYS)),
+        "pc": (lambda v: v / 100 if v is not None else None)(num_or_none(leg.get("prev_close_price"))),
+        "poi": num_or_none(leg.get("prev_open_interest")),
+        "bq": num_or_none(leg.get("top_bid_qty")),
+        "aq": num_or_none(leg.get("top_ask_qty")),
     }
 
 
@@ -629,6 +657,10 @@ def process_chain(chain, key, now):
             "ce_ltp": ce["ltp"], "pe_ltp": pe["ltp"],
             "ce_vol": ce["vol"], "pe_vol": pe["vol"],
             "ce_iv": ce["iv"], "pe_iv": pe["iv"],
+            "ce_pc": ce["pc"], "pe_pc": pe["pc"],
+            "ce_poi": ce["poi"], "pe_poi": pe["poi"],
+            "ce_bq": ce["bq"], "pe_bq": pe["bq"],
+            "ce_aq": ce["aq"], "pe_aq": pe["aq"],
         })
 
     # --- Day baseline: first snapshot of the IST day for this expiry ---
