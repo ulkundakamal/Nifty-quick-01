@@ -152,20 +152,28 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   .pt th,.pt td{width:auto!important;text-align:right}
   .status{font-size:10px}
 }
+#topPanel{background:#f3e9d4;border-color:#d9c9a8}
+#topPanel .metric{background:#faf3e3;border-color:#e2d3b3}
+#topPanel .tabs button:not(.active){background:#faf3e3;border-color:#d4c29c}
+@media(max-width:480px){
+  #topPanel .value{font-size:14px;margin-top:2px}
+  #topPanel .label{font-size:8.5px}
+  #topPanel .metric{padding:6px 8px}
+  #topPanel .top .value{font-size:15px}
+  #topPanel #pcrChg{font-size:8.5px!important;margin-top:1px!important}
+  #topPanel .tabs button{font-size:10.5px;padding:6px 12px}
+}
 </style>
 </head>
 <body>
 <header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · SAHI Market Data · Refresh every 30 seconds</div></header>
 <main>
 <div id="alertBox"></div>
-<section class="panel">
-<div class="top">
-<div><div class="label">NIFTY 50 SPOT</div><div class="value" id="spot">—</div></div>
-<div><div class="label">EXPIRY</div><div class="value" id="expiry">—</div></div>
-</div>
+<section class="panel" id="topPanel">
+<span id="expiry" style="display:none"></span><span id="atm" style="display:none"></span>
 <div class="tabs" id="expBar"></div>
 <div class="metrics" style="margin-top:10px">
-<div class="metric tg" id="m_atm" onclick="mTog('atm')"><div class="label">ATM STRIKE <span class="ar">▼</span></div><div class="value purple" id="atm">—</div></div>
+<div class="metric tg" id="m_spot" onclick="mTog('spot')"><div class="label">NIFTY 50 SPOT <span class="ar">▼</span></div><div class="value purple" id="spot">—</div></div>
 <div class="metric tg" id="m_pcr" onclick="mTog('pcr')"><div class="label">PCR (TOTAL OI) <span class="ar">▼</span></div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
@@ -225,7 +233,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </main>
 <script>
 function mTog(k){var e=document.getElementById('m_'+k);e.classList.toggle('shut');try{localStorage.setItem('m_'+k,e.classList.contains('shut')?'0':'1')}catch(x){}}
-try{['atm','pcr'].forEach(function(k){if(localStorage.getItem('m_'+k)==='0')document.addEventListener('DOMContentLoaded',function(){document.getElementById('m_'+k).classList.add('shut')})})}catch(e){}
+try{['spot','pcr'].forEach(function(k){if(localStorage.getItem('m_'+k)==='0')document.addEventListener('DOMContentLoaded',function(){document.getElementById('m_'+k).classList.add('shut')})})}catch(e){}
 function swTog(){var b=document.getElementById('swB'),a=document.getElementById('swA'),h=b.style.display==='none';b.style.display=h?'':'none';a.textContent=h?'▼':'▶';try{localStorage.setItem('swOpen',h?'1':'0')}catch(e){}}
 try{if(localStorage.getItem('swOpen')==='0'){document.addEventListener('DOMContentLoaded',swTog)}}catch(e){}
 
