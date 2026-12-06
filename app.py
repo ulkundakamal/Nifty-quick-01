@@ -308,6 +308,8 @@ function render(){
  setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'')+(d.note?' · '+d.note:''));
  const cd=curData();
  if(!cd)return;
+ const lateT=(cd.day&&cd.day.late)?cd.day.since:((cd.pcr_chg&&cd.pcr_chg.late)?cd.pcr_chg.since:null);
+ if(lateT)setText('status',document.getElementById('status').textContent+' · Note: counting started '+lateT+' (service started after 09:15)');
  const bar=document.getElementById('expBar');
  const list=d.expiries||[];
  bar.innerHTML=list.length>1?list.map(e=>'<button data-k="'+String(e.key).replace(/"/g,'')+'" class="'+(e.key===sel?'active':'')+'">'+fmtExpiry(e.raw)+'</button>').join(''):'';
@@ -320,7 +322,7 @@ function render(){
  if(pc){
   const sg=pc.diff>0?'+':'';
   pe_.className='label '+(pc.diff>0?'red':(pc.diff<0?'green':''));
-  pe_.textContent=sg+pc.diff.toFixed(3)+(pc.pct==null?'':' ('+sg+pc.pct.toFixed(2)+'%)')+(pc.late?' · from '+pc.since+'*':'');
+  pe_.textContent=sg+pc.diff.toFixed(3)+(pc.pct==null?'':' ('+sg+pc.pct.toFixed(2)+'%)');
  }else{
   pe_.className='label';
   pe_.textContent='—';
@@ -332,7 +334,7 @@ function render(){
  setText('dayPe',signed(day.pe));
  setText('dayCePct',pct(day.ce_pct));
  setText('dayPePct',pct(day.pe_pct));
- setText('daySince',day.late?('* App started after 09:15, so counted from '+day.since+' IST (not from market open).'):'');
+ setText('daySince','');
  setText('maxPain',fmt(cd.max_pain));
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
