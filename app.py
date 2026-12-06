@@ -18,7 +18,7 @@ EXTRA_EXPIRIES = 6      # how many extra (later) expiries to try to load besides
 LEVEL_RANGE = 500       # support/resistance strength is judged within +/- this many points of ATM
 STRONG_RATIO = 0.8      # OI >= 80% of the window's highest OI  -> Strong
 MEDIUM_RATIO = 0.5      # OI >= 50% of the window's highest OI  -> Medium
-WINDOWS = (2, 3, 5, 15, 30, 60, 120)   # minutes; 'day' (since 09:15) is added separately
+WINDOWS = (2, 3, 5, 10, 15, 30, 60, 120)   # minutes; 'day' (since 09:15) is added separately
 HISTORY_KEEP = 1000     # snapshots kept (about 8 hours at 30 s)
 TREND_POINTS = 600      # PCR trend points kept in memory per expiry
 PORT = int(os.environ.get("PORT", "10000"))
@@ -227,7 +227,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </section>
 <section class="panel"><h2>Alert</h2>
 <div class="alertrow">
-<span>Warn when 5-min Call or Put OI change ≥</span>
+<span>Warn when Call or Put OI change in last</span>
+<select id="alertMin" style="padding:7px;border:1px solid #d8d1e1;border-radius:8px;font-size:14px"><option value="2">2 min</option><option value="3">3 min</option><option value="5" selected>5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select>
+<span>is ≥</span>
 <input id="alertTh" type="number" min="0" step="1" value="5">
 <span>lakh</span>
 <button id="notifyBtn" onclick="enableNotify()">Enable notifications</button>
@@ -362,14 +364,15 @@ function renderPrice(cd){
 }
 function checkAlert(cd){
  const box=document.getElementById('alertBox');
- const t=cd.timeframes&&cd.timeframes['5'];
+ const am=document.getElementById('alertMin').value;
+ const t=cd.timeframes&&cd.timeframes[am];
  const th=(Number(document.getElementById('alertTh').value)||0)*100000;
  if(!t||t.ce==null||th<=0){box.style.display='none';return;}
  const hit=[];
  if(Math.abs(t.ce)>=th)hit.push('Call OI '+signed(t.ce));
  if(Math.abs(t.pe)>=th)hit.push('Put OI '+signed(t.pe));
  if(!hit.length){box.style.display='none';return;}
- box.textContent='⚠ Last 5 min: '+hit.join(' · ');
+ box.textContent='⚠ Last '+am+' min: '+hit.join(' · ');
  box.style.display='block';
  const now=Date.now();
  if(now-lastAlert>120000){
@@ -448,6 +451,8 @@ async function load(){
  catch(e){document.getElementById('status').textContent='Dashboard connection error: '+e;}
 }
 try{const v=localStorage.getItem('alertTh');if(v)document.getElementById('alertTh').value=v;}catch(e){}
+try{const m=localStorage.getItem('alertMin');if(m)document.getElementById('alertMin').value=m;}catch(e){}
+document.getElementById('alertMin').addEventListener('change',e=>{try{localStorage.setItem('alertMin',e.target.value);}catch(x){}render();});
 document.getElementById('alertTh').addEventListener('change',e=>{try{localStorage.setItem('alertTh',e.target.value);}catch(x){}render();});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
 load();setInterval(load,5000);
