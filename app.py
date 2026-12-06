@@ -14,6 +14,9 @@ from sahiapi import SahiAPI
 UNDERLYING_ID = 10854
 REFRESH_SECONDS = 30
 EXTRA_EXPIRIES = 1      # how many extra (later) expiries to try to load besides the nearest
+LEVEL_RANGE = 500       # support/resistance strength is judged within +/- this many points of ATM
+STRONG_RATIO = 0.8      # OI >= 80% of the window's highest OI  -> Strong
+MEDIUM_RATIO = 0.5      # OI >= 50% of the window's highest OI  -> Medium
 TREND_POINTS = 600      # PCR trend points kept in memory per expiry
 PORT = int(os.environ.get("PORT", "10000"))
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -84,7 +87,7 @@ button{border:1px solid #d8d1e1;background:white;border-radius:22px;padding:9px 
 button.active{background:#50118c;color:white;border-color:#50118c}
 .summary{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sum{border-radius:12px;padding:12px;background:#faf9fc}
-.lvl{font-size:13px;margin-top:5px}
+.tag{font-size:9px;font-weight:700;line-height:1.15;white-space:normal;margin-top:2px;letter-spacing:0}
 .tablewrap{overflow:auto}
 table{border-collapse:collapse;width:100%;min-width:500px;font-size:13px}
 th,td{padding:10px 7px;text-align:right;border-bottom:1px solid #eee}
@@ -113,7 +116,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   button{padding:6px 13px;font-size:12px}
   .summary{gap:6px}
   .sum{padding:8px;border-radius:9px}
-  .lvl{font-size:11px}
+  .tag{font-size:7.5px;letter-spacing:-.2px}
   .tablewrap{overflow-x:hidden}
   table{width:100%;min-width:0;table-layout:fixed;font-size:9px}
   th,td{padding:6px 1px;font-size:9px;white-space:nowrap;letter-spacing:-.35px}
@@ -151,13 +154,6 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="status" id="daySince" style="margin-top:8px"></div>
 <div class="status">+ means OI added, − means OI reduced (all strikes, selected expiry).</div>
 </section>
-<section class="panel"><h2>Key Levels</h2>
-<div class="summary">
-<div class="sum"><div class="label red">TOP CALL OI (RESISTANCE)</div><div id="resList">—</div></div>
-<div class="sum"><div class="label green">TOP PUT OI (SUPPORT)</div><div id="supList">—</div></div>
-</div>
-<div class="metric" style="margin-top:8px"><div class="label">MAX PAIN</div><div class="value purple" id="maxPain">—</div></div>
-</section>
 <section class="panel"><h2>Change in Open Interest</h2>
 <div class="tabs">
 <button data-t="2" class="active" onclick="choose(2)">2 Min</button>
@@ -169,6 +165,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="sum"><div class="label green">PUT OI CHANGE (ALL STRIKES)</div><div class="value green" id="putDelta">—</div></div>
 </div></section>
 <section class="panel"><h2>ATM ± 5 Strikes</h2>
+<div class="status" style="margin-bottom:6px">Max Pain: <b id="maxPain">—</b> · <span class="red">Resistance</span> = high Call OI at/above ATM · <span class="green">Support</span> = high Put OI at/below ATM</div>
 <div class="tablewrap"><table><thead><tr>
 <th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
 </tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
@@ -202,6 +199,7 @@ try{sel=localStorage.getItem('exp');}catch(e){}
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
 const pct=v=>v==null?'':'('+(v>0?'+':'')+Number(v).toFixed(2)+'%)';
+const tagHtml=r=>(r.tags||[]).map(t=>'<div class="tag '+(t.side==='R'?'red':'green')+'">'+t.grade+' '+(t.side==='R'?'Resistance':'Support')+'</div>').join('');
 const setText=(id,t)=>{document.getElementById(id).textContent=t;};
 const hhmm=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 function fmtExpiry(v){
@@ -326,16 +324,12 @@ function render(){
  setText('dayCePct',pct(day.ce_pct));
  setText('dayPePct',pct(day.pe_pct));
  setText('daySince',day.since?('Counted since '+day.since+' IST · '+(day.date||'')):'');
- const lv=cd.levels||{};
- const lvl=a=>(a||[]).map(x=>'<div class="lvl"><b>'+fmt(x.strike)+'</b> · '+fmt(x.oi)+'</div>').join('')||'—';
- document.getElementById('resList').innerHTML=lvl(lv.res);
- document.getElementById('supList').innerHTML=lvl(lv.sup);
- setText('maxPain',fmt(lv.max_pain));
+ setText('maxPain',fmt(cd.max_pain));
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
  document.getElementById('rows').innerHTML=(cd.rows||[]).map(r=>
- '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tf+'m'])+'</td><td>'+fmt(r.strike)+'</td><td class="green">'+signed(r['pe_'+tf+'m'])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
+ '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tf+'m'])+'</td><td>'+fmt(r.strike)+tagHtml(r)+'</td><td class="green">'+signed(r['pe_'+tf+'m'])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
  renderPrice(cd);
  document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm);
@@ -608,13 +602,33 @@ def process_chain(chain, key, now):
 
     # --- Key levels and chart data ---
     ordered = sorted(parsed, key=lambda r: r["strike"])
-    levels = {
-        "res": [{"strike": r["strike"], "oi": r["ce_oi"]}
-                for r in sorted(parsed, key=lambda r: -r["ce_oi"])[:3]],
-        "sup": [{"strike": r["strike"], "oi": r["pe_oi"]}
-                for r in sorted(parsed, key=lambda r: -r["pe_oi"])[:3]],
-        "max_pain": max_pain(parsed),
-    }
+    # --- Support / Resistance tags on each displayed strike ---
+    window = [r for r in ordered if atm is not None and abs(r["strike"] - atm) <= LEVEL_RANGE] or ordered
+    max_ce = max((r["ce_oi"] for r in window if atm is None or r["strike"] >= atm), default=0)
+    max_pe = max((r["pe_oi"] for r in window if atm is None or r["strike"] <= atm), default=0)
+
+    def grade(value, top):
+        if not top:
+            return None
+        ratio = value / top
+        if ratio >= STRONG_RATIO:
+            return "Strong"
+        if ratio >= MEDIUM_RATIO:
+            return "Medium"
+        return None
+
+    for row in rows:
+        tags = []
+        if atm is not None:
+            if row["strike"] >= atm:      # Call OI wall at/above ATM = resistance
+                g = grade(row["ce_oi"], max_ce)
+                if g:
+                    tags.append({"side": "R", "grade": g})
+            if row["strike"] <= atm:      # Put OI wall at/below ATM = support
+                g = grade(row["pe_oi"], max_pe)
+                if g:
+                    tags.append({"side": "S", "grade": g})
+        row["tags"] = tags
     chart = []
     if ordered and atm is not None:
         idx = next((i for i, r in enumerate(ordered) if r["strike"] == atm), 0)
@@ -636,7 +650,7 @@ def process_chain(chain, key, now):
         "rows": rows,
         "timeframes": timeframes,
         "day": day,
-        "levels": levels,
+        "max_pain": max_pain(parsed),
         "chart": chart,
         "trend": list(st["pcr"]),
     }
