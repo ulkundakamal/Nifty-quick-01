@@ -378,8 +378,16 @@ function lineChart(pts){
  const x=i=>pl+(W-pl-pr)*i/(pts.length-1);
  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
  const path=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
+ const k=2/24;let e=pts[0][1];const ev=pts.map((p,i)=>{e=i?p[1]*k+e*(1-k):p[1];return e;});
+ const hasV=pts.every(p=>p[2]!=null&&p[2]>0);let cw=0,cs=0;
+ const vv=pts.map((p,i)=>{const w=hasV?(i?Math.max(0,p[2]-pts[i-1][2]):0):1;cw+=w;cs+=w*p[1];return cw>0?cs/cw:p[1];});
+ const ln=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(Math.min(hi,Math.max(lo,v))).toFixed(1)).join(' ');
+ const em=ln(ev),vw=ln(vv);
  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+
   '<path d="'+path+'" fill="none" stroke="#50118c" stroke-width="1.8"/>'+
+  (vw?'<path d="'+vw+'" fill="none" stroke="#e08a00" stroke-width="1.3" stroke-dasharray="4 2"/>':'')+
+  '<path d="'+em+'" fill="none" stroke="#0a8f5a" stroke-width="1.3"/>'+
+  '<text x="'+(W-pr)+'" y="'+(pt+8)+'" font-size="8" text-anchor="end"><tspan fill="#50118c">PCR</tspan> <tspan fill="#0a8f5a">EMA23</tspan>'+(vw?' <tspan fill="#e08a00">VWAP</tspan>':'')+'</text>'+
   '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(2)+'</text>'+
   '<text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(2)+'</text>'+
   '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(pts[0][0])+'</text>'+
@@ -1013,7 +1021,8 @@ def process_chain(chain, key, now):
             sd = spot - sb["spot"]
             spot_chg = {"diff": round(sd, 2), "pct": (sd / sb["spot"] * 100) if sb["spot"] else None}
     if pcr is not None:
-        st["pcr"].append([int(now * 1000), pcr])
+        tv = sum((r.get("ce_vol") or 0) + (r.get("pe_vol") or 0) for r in ordered)
+        st["pcr"].append([int(now * 1000), pcr, tv])
         st["pcr"][:] = st["pcr"][-TREND_POINTS:]
 
     return {
