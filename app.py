@@ -207,7 +207,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="sum"><div class="label red">CALL OI CHANGE (ALL STRIKES)</div><div class="value red" id="callDelta">—</div></div>
 <div class="sum"><div class="label green">PUT OI CHANGE (ALL STRIKES)</div><div class="value green" id="putDelta">—</div></div>
 </div></section>
-<section class="panel"><h2>ATM ± 5 Strikes</h2>
+<section class="panel"><h2>Strikes (5 below ATM to 6 above)</h2>
 <div class="status" style="margin-bottom:6px">Max Pain: <b id="maxPain">—</b> · <span class="red">Resistance</span> = high Call OI at/above ATM · <span class="green">Support</span> = high Put OI at/below ATM</div>
 <div class="tablewrap"><table><thead><tr>
 <th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
@@ -720,8 +720,12 @@ def process_chain(chain, key, now):
                 return snapshot[strike_key][side] - old_values[strike_key][side]
         return None
 
-    selected = sorted(parsed, key=lambda r: abs(r["strike"] - atm))[:11] if atm is not None else parsed[:11]
-    selected.sort(key=lambda r: r["strike"])
+    by_strike = sorted(parsed, key=lambda r: r["strike"])
+    if atm is not None:
+        ai = next((i for i, r in enumerate(by_strike) if r["strike"] == atm), 0)
+        selected = by_strike[max(0, ai - 5): ai + 7]   # 5 below ATM, ATM, 6 above (e.g. 25450 to 26000)
+    else:
+        selected = by_strike[:12]
     rows = []
     for row in selected:
         out = dict(row, is_atm=(row["strike"] == atm))
