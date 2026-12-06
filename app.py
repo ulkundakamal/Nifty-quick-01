@@ -17,6 +17,8 @@ EXTRA_EXPIRIES = 1      # how many extra (later) expiries to try to load besides
 LEVEL_RANGE = 500       # support/resistance strength is judged within +/- this many points of ATM
 STRONG_RATIO = 0.8      # OI >= 80% of the window's highest OI  -> Strong
 MEDIUM_RATIO = 0.5      # OI >= 50% of the window's highest OI  -> Medium
+WINDOWS = (2, 3, 5, 15, 30, 60, 120)   # minutes; 'day' (since 09:15) is added separately
+HISTORY_KEEP = 1000     # snapshots kept (about 8 hours at 30 s)
 TREND_POINTS = 600      # PCR trend points kept in memory per expiry
 PORT = int(os.environ.get("PORT", "10000"))
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -159,6 +161,11 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <button data-t="2" class="active" onclick="choose(2)">2 Min</button>
 <button data-t="3" onclick="choose(3)">3 Min</button>
 <button data-t="5" onclick="choose(5)">5 Min</button>
+<button data-t="15" onclick="choose(15)">15 Min</button>
+<button data-t="30" onclick="choose(30)">30 Min</button>
+<button data-t="60" onclick="choose(60)">1 Hr</button>
+<button data-t="120" onclick="choose(120)">2 Hr</button>
+<button data-t="day" onclick="choose('day')">Day</button>
 </div>
 <div class="summary">
 <div class="sum"><div class="label red">CALL OI CHANGE (ALL STRIKES)</div><div class="value red" id="callDelta">—</div></div>
@@ -213,9 +220,10 @@ function fmtExpiry(v){
  if(isNaN(dt.getTime()))return String(v);
  return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
 }
+function tk(){return tf==='day'?'day':tf+'m';}
 function choose(t){
  tf=t;
- document.querySelectorAll('button[data-t]').forEach(b=>b.classList.toggle('active',Number(b.dataset.t)===t));
+ document.querySelectorAll('button[data-t]').forEach(b=>b.classList.toggle('active',String(b.dataset.t)===String(t)));
  render();
 }
 function pickExp(k){
@@ -340,7 +348,7 @@ function render(){
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
  document.getElementById('rows').innerHTML=(cd.rows||[]).map(r=>
- '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tf+'m'])+'</td><td>'+fmt(r.strike)+tagHtml(r)+'</td><td class="green">'+signed(r['pe_'+tf+'m'])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
+ '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tk()])+'</td><td>'+fmt(r.strike)+tagHtml(r)+'</td><td class="green">'+signed(r['pe_'+tk()])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
  renderPrice(cd);
  document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm);
@@ -567,7 +575,8 @@ def process_chain(chain, key, now):
         base = st["baseline"] = None
     if base is None and after_open:
         base = st["baseline"] = {"date": today, "time": now_ist.strftime("%H:%M"),
-                                 "ce": ce_total, "pe": pe_total, "late": late}
+                                 "ce": ce_total, "pe": pe_total, "late": late,
+                                 "snap": snapshot}
     day = None
     if base is not None:
         day = {
@@ -580,7 +589,7 @@ def process_chain(chain, key, now):
         }
 
     history.append((now, snapshot))
-    history[:] = history[-800:]
+    history[:] = history[-HISTORY_KEEP:]
 
     atm = min((r["strike"] for r in parsed), key=lambda x: abs(x - spot)) if parsed and spot else None
 
@@ -599,13 +608,21 @@ def process_chain(chain, key, now):
     rows = []
     for row in selected:
         out = dict(row, is_atm=(row["strike"] == atm))
-        for minutes in (2, 3, 5):
+        for minutes in WINDOWS:
             out[f"ce_{minutes}m"] = delta(row["strike"], "ce", minutes * 60)
             out[f"pe_{minutes}m"] = delta(row["strike"], "pe", minutes * 60)
+        # whole-day change per strike (since the 09:15 baseline snapshot)
+        sk = str(int(row["strike"])) if float(row["strike"]).is_integer() else str(row["strike"])
+        bsnap = base["snap"] if base is not None else None
+        if bsnap is not None and sk in bsnap and sk in snapshot:
+            out["ce_day"] = snapshot[sk]["ce"] - bsnap[sk]["ce"]
+            out["pe_day"] = snapshot[sk]["pe"] - bsnap[sk]["pe"]
+        else:
+            out["ce_day"] = out["pe_day"] = None
         rows.append(out)
 
     timeframes = {}
-    for minutes in (2, 3, 5):
+    for minutes in WINDOWS:
         ce_change = pe_change = None
         target = now - minutes * 60
         old_snapshot = None
@@ -617,6 +634,7 @@ def process_chain(chain, key, now):
             ce_change = ce_total - sum(v["ce"] for v in old_snapshot.values())
             pe_change = pe_total - sum(v["pe"] for v in old_snapshot.values())
         timeframes[str(minutes)] = {"ce": ce_change, "pe": pe_change}
+    timeframes["day"] = {"ce": day["ce"] if day else None, "pe": day["pe"] if day else None}
 
     # --- Key levels and chart data ---
     ordered = sorted(parsed, key=lambda r: r["strike"])
