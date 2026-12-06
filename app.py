@@ -1,8 +1,11 @@
+import base64
+import hmac
+import inspect
 import json
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -10,23 +13,44 @@ from sahiapi import SahiAPI
 
 UNDERLYING_ID = 10854
 REFRESH_SECONDS = 30
+EXTRA_EXPIRIES = 1      # how many extra (later) expiries to try to load besides the nearest
+TREND_POINTS = 600      # PCR trend points kept in memory per expiry
 PORT = int(os.environ.get("PORT", "10000"))
+IST = timezone(timedelta(hours=5, minutes=30))
+# Optional: set DASH_PASSWORD in Render environment to protect the dashboard.
+DASH_PASSWORD = os.environ.get("DASH_PASSWORD", "").strip()
 
-state = {
+ICON_192 = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAD0klEQVR42u3dv04UURiG8R2zWGGBF2Ev3oFGO4N3oFBhSJTKRBMsJEhCpWaJ3ap3YK3RO9BLsYFKGwsLMdHMnzN4zjfn92Q7Zpfj7pv3e87syDRXZrdnwFAueAsgQMjGfDZrvAsYHiDxgQYCB4IGAgcC+jZQI0LgQMg3wjQQNBDswqCBwIEADQQOhCgBkh9wIHAgCBCMMEADwTYeGggcCGgdYfIDDoSMIwzQQLALgwYCBwI0EP5jgOQHGggcCBoI9eE8EIwwGGGIGyAUxNcfb1qPWV/ZLGfBzdX5po+tmPQsux+8vrJVRICKinPNfPm+7PuUaxfzZ4gDhSb/Z2cbDw2kgTIGSHzERwOJEAdCUAfyHwsj948GQvhdmHtlBK4gDQQOBA4EDHYgDRS6gwoYYRAfIwxGGCJ2kAZCogM5kRi3f5xIBAcCBwKGO5AGCtw/GggcCDU7kK8yxuTFu1ddDtu9+2Ai8XFB2ZjpefuyV8527z1MThAHqi89KU/hQBh3CnEg8QnvQBpIhDgQNJAG4kCoz4GMMCSOMCcSc1ZQk/PpRpgRRqJFyDYetvHQQBxIfDSQCHEg1OVALqrP2j9NxqePNMLkxwTjQBLEgcCBcnO0POxy2KOtxxxIAw1Mz68jux+M1gA1E3gMCMTR8nDUNQyWmJRXyP/OcyBwoLAO4TxQ3Ztou3jbeBhhRpgGQtwGmpEgEpQWIPzm8+l+6zHXV/e8URzoLw7x6fRZ95DdWH3KgThQ7/QMPp4DcaDzUJAJOJD8yA8HCqogHAgcyAwzw9JGmPiIjwYSIQ4EDpTKx5P2bwluXtof7xdqoAk50IeTve4huzVGjMRnjBHWNCU8Oqbnj7SdfYWBn0DaKxS1gEwPDoRat/ETmCC28SJkGw9oIA3EgcSHA4kQBwJ6NlDce2Wkrzz7rSrcK8MA40AiJEIcCPlGWNQGmsA17S6qh10YB+JAGgj5HCjseaD0lSe+wgQWoIHAgTgQB0LFDqR/9I8RJkJGGKKOMF9l1LsADYTsDuSCspoXoIHAgTgQB0K9DuQ8UNULGGGEiY/4aCAR4kCISCm3/d5YW/Ra98ba4uzTD7YXff/lB9uLKS0g12Me9Dyik4iFfHC9g3+uvP+203rMncvH//rRk9c7XX7L8/vHU11A7QFCOCr/S/VIDpD4wDYeRhiMMGggoG+A5AcaCBwIGgj14TwQNBA4EDQQ6gyQ/CBthEkQ7MLAgaCBwIEADQQBghGGKnZh8gPbeHAgcCBoIIADQQOBA0EDAa0O1GggJI0wwC4MHAgaCBwI0EDgQIjBT+EgXOqCYasxAAAAAElFTkSuQmCC")
+ICON_512 = base64.b64decode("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")
+
+MANIFEST = json.dumps({
+    "name": "NIFTY Quick OI",
+    "short_name": "NIFTY OI",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#32106b",
+    "theme_color": "#32106b",
+    "icons": [
+        {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+        {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+    ],
+}).encode()
+
+SERVICE_WORKER = b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{});"
+
+payload = {
     "connected": False,
     "error": "Starting",
     "updated": None,
-    "expiry": None,
-    "last_price": None,
-    "atm": None,
-    "pcr": None,
-    "ce_total": 0,
-    "pe_total": 0,
-    "rows": [],
-    "timeframes": {},
+    "note": "",
+    "expiries": [],
+    "data": {},
 }
-
-history = []
+store = {}          # per-expiry memory: history, day baseline, PCR trend
+raw_sample = {}
+extra_state = {"enabled": True, "value": None, "fails": 0, "note": ""}
 lock = threading.Lock()
 api = None
 
@@ -36,6 +60,11 @@ PAGE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#32106b">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>NIFTY Quick OI</title>
 <style>
 *{box-sizing:border-box}
@@ -55,17 +84,20 @@ button{border:1px solid #d8d1e1;background:white;border-radius:22px;padding:9px 
 button.active{background:#50118c;color:white;border-color:#50118c}
 .summary{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sum{border-radius:12px;padding:12px;background:#faf9fc}
+.lvl{font-size:13px;margin-top:5px}
 .tablewrap{overflow:auto}
 table{border-collapse:collapse;width:100%;min-width:500px;font-size:13px}
 th,td{padding:10px 7px;text-align:right;border-bottom:1px solid #eee}
 th{color:#6f6878;font-weight:600}
 th:nth-child(3),td:nth-child(3){text-align:center}
+.pt th,.pt td{text-align:right}
 .atm{background:#f1eaff;font-weight:700}
 .status{font-size:12px;color:#6d6677;overflow-wrap:anywhere}
+#alertBox{display:none;background:#fff3cd;border:1px solid #f0c36d;color:#664d03;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700}
+.alertrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.alertrow input{width:70px;padding:7px;border:1px solid #d8d1e1;border-radius:8px;font-size:14px}
 @media(min-width:650px){.metrics{grid-template-columns:repeat(4,1fr)}}
-/* Mobile: fit all five option-chain columns on screen without horizontal scrolling. */
 @media(max-width:480px){
-  /* Compact vertical layout: show more dashboard content on one phone screen. */
   header{padding:10px 12px}
   h1{font-size:19px}
   .sub{font-size:10px;margin-top:3px}
@@ -81,6 +113,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   button{padding:6px 13px;font-size:12px}
   .summary{gap:6px}
   .sum{padding:8px;border-radius:9px}
+  .lvl{font-size:11px}
   .tablewrap{overflow-x:hidden}
   table{width:100%;min-width:0;table-layout:fixed;font-size:9px}
   th,td{padding:6px 1px;font-size:9px;white-space:nowrap;letter-spacing:-.35px}
@@ -89,6 +122,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   th:nth-child(3),td:nth-child(3){width:24%}
   th:nth-child(4),td:nth-child(4){width:17%}
   th:nth-child(5),td:nth-child(5){width:21%}
+  .pt th,.pt td{width:auto!important;text-align:right}
   .status{font-size:10px}
 }
 </style>
@@ -96,17 +130,34 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <body>
 <header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · SAHI Market Data · Refresh every 30 seconds</div></header>
 <main>
+<div id="alertBox"></div>
 <section class="panel">
 <div class="top">
 <div><div class="label">NIFTY 50 SPOT</div><div class="value" id="spot">—</div></div>
 <div><div class="label">EXPIRY</div><div class="value" id="expiry">—</div></div>
 </div>
-<div class="metrics" style="margin-top:14px">
+<div class="tabs" id="expBar"></div>
+<div class="metrics" style="margin-top:10px">
 <div class="metric"><div class="label">ATM STRIKE</div><div class="value purple" id="atm">—</div></div>
 <div class="metric"><div class="label">PCR (TOTAL OI)</div><div class="value purple" id="pcr">—</div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div></section>
+<section class="panel"><h2>Today's OI Change</h2>
+<div class="summary">
+<div class="sum"><div class="label red">TOTAL CALL OI ADDED / REDUCED</div><div class="value red" id="dayCe">—</div><div class="label" id="dayCePct"></div></div>
+<div class="sum"><div class="label green">TOTAL PUT OI ADDED / REDUCED</div><div class="value green" id="dayPe">—</div><div class="label" id="dayPePct"></div></div>
+</div>
+<div class="status" id="daySince" style="margin-top:8px"></div>
+<div class="status">+ means OI added, − means OI reduced (all strikes, selected expiry).</div>
+</section>
+<section class="panel"><h2>Key Levels</h2>
+<div class="summary">
+<div class="sum"><div class="label red">TOP CALL OI (RESISTANCE)</div><div id="resList">—</div></div>
+<div class="sum"><div class="label green">TOP PUT OI (SUPPORT)</div><div id="supList">—</div></div>
+</div>
+<div class="metric" style="margin-top:8px"><div class="label">MAX PAIN</div><div class="value purple" id="maxPain">—</div></div>
+</section>
 <section class="panel"><h2>Change in Open Interest</h2>
 <div class="tabs">
 <button data-t="2" class="active" onclick="choose(2)">2 Min</button>
@@ -122,14 +173,37 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
 </tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
 </section>
+<section class="panel"><h2>Price · Volume · IV</h2>
+<div id="priceMsg" class="status"></div>
+<div class="tablewrap"><table class="pt"><thead id="priceHead"></thead><tbody id="priceBody"></tbody></table></div>
+</section>
+<section class="panel"><h2>OI by Strike (ATM ± 7)</h2>
+<div id="barChart"></div>
+<div class="status"><span class="red">■ Call OI</span> &nbsp; <span class="green">■ Put OI</span></div>
+</section>
+<section class="panel"><h2>PCR Trend</h2>
+<div id="pcrChart"></div>
+</section>
+<section class="panel"><h2>Alert</h2>
+<div class="alertrow">
+<span>Warn when 5-min Call or Put OI change ≥</span>
+<input id="alertTh" type="number" min="0" step="1" value="5">
+<span>lakh</span>
+<button id="notifyBtn" onclick="enableNotify()">Enable notifications</button>
+</div>
+<div class="status" style="margin-top:6px">Works only while this page is open on your phone. It is not a background push alert.</div>
+</section>
 <section class="panel status" id="status">Connecting to SAHI…</section>
 <div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
 </main>
 <script>
-let tf=2,latest=null;
+let tf=2,latest=null,sel=null,lastAlert=0;
+try{sel=localStorage.getItem('exp');}catch(e){}
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
+const pct=v=>v==null?'':'('+(v>0?'+':'')+Number(v).toFixed(2)+'%)';
 const setText=(id,t)=>{document.getElementById(id).textContent=t;};
+const hhmm=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 function fmtExpiry(v){
  if(v==null||v==='')return '—';
  let dt;
@@ -146,38 +220,182 @@ function choose(t){
  document.querySelectorAll('button[data-t]').forEach(b=>b.classList.toggle('active',Number(b.dataset.t)===t));
  render();
 }
+function pickExp(k){
+ sel=k;
+ try{localStorage.setItem('exp',k);}catch(e){}
+ render();
+}
+function curData(){
+ if(!latest||!latest.data)return null;
+ const list=latest.expiries||[];
+ if(!sel||!latest.data[sel]) sel=list.length?list[0].key:null;
+ return sel?latest.data[sel]:null;
+}
+function barChart(rows,atm){
+ if(!rows||!rows.length)return '<div class="status">No data</div>';
+ const W=340,H=170,pl=4,pb=22,pt=8,n=rows.length;
+ const max=Math.max(...rows.map(r=>Math.max(r.ce,r.pe)),1);
+ const gw=(W-pl*2)/n,bw=gw*0.38,area=H-pb-pt;
+ const ai=Math.max(0,rows.findIndex(r=>r.strike===atm));
+ let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">';
+ rows.forEach((r,i)=>{
+  const x=pl+i*gw,hc=(r.ce/max)*area,hp=(r.pe/max)*area;
+  s+='<rect x="'+(x+gw*0.08)+'" y="'+(H-pb-hc)+'" width="'+bw+'" height="'+hc+'" fill="#c52b2b"/>';
+  s+='<rect x="'+(x+gw*0.08+bw+1)+'" y="'+(H-pb-hp)+'" width="'+bw+'" height="'+hp+'" fill="#087b42"/>';
+  if((i-ai)%2===0){
+   const isAtm=r.strike===atm;
+   s+='<text x="'+(x+gw/2)+'" y="'+(H-8)+'" font-size="7.5" text-anchor="middle" fill="'+(isAtm?'#50118c':'#6f6878')+'" font-weight="'+(isAtm?700:400)+'">'+r.strike+'</text>';
+  }
+ });
+ return s+'</svg>';
+}
+function lineChart(pts){
+ if(!pts||pts.length<2)return '<div class="status">Collecting data… (needs a few minutes)</div>';
+ const W=340,H=130,pl=34,pr=6,pt=8,pb=20;
+ const ys=pts.map(p=>p[1]);
+ let lo=Math.min(...ys),hi=Math.max(...ys);
+ if(hi-lo<0.02){const m=(hi+lo)/2;lo=m-0.01;hi=m+0.01;}
+ const x=i=>pl+(W-pl-pr)*i/(pts.length-1);
+ const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+ const path=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
+ return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">'+
+  '<path d="'+path+'" fill="none" stroke="#50118c" stroke-width="1.8"/>'+
+  '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(2)+'</text>'+
+  '<text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(2)+'</text>'+
+  '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(pts[0][0])+'</text>'+
+  '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(pts[pts.length-1][0])+'</text>'+
+  '</svg>';
+}
+function renderPrice(cd){
+ const rows=cd.rows||[];
+ const has=k=>rows.some(r=>r[k]!=null);
+ const cols=[['ce_iv','CE IV'],['ce_vol','CE Vol'],['ce_ltp','CE LTP'],['strike','STRIKE'],['pe_ltp','PE LTP'],['pe_vol','PE Vol'],['pe_iv','PE IV']].filter(c=>c[0]==='strike'||has(c[0]));
+ const head=document.getElementById('priceHead'),body=document.getElementById('priceBody');
+ if(cols.length<=1){
+  head.innerHTML='';body.innerHTML='';
+  setText('priceMsg','SAHI option chain response did not include price, volume or IV fields (open /raw to see the available fields).');
+  return;
+ }
+ setText('priceMsg','');
+ head.innerHTML='<tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr>';
+ body.innerHTML=rows.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'">'+cols.map(c=>'<td>'+fmt(r[c[0]])+'</td>').join('')+'</tr>').join('');
+}
+function checkAlert(cd){
+ const box=document.getElementById('alertBox');
+ const t=cd.timeframes&&cd.timeframes['5'];
+ const th=(Number(document.getElementById('alertTh').value)||0)*100000;
+ if(!t||t.ce==null||th<=0){box.style.display='none';return;}
+ const hit=[];
+ if(Math.abs(t.ce)>=th)hit.push('Call OI '+signed(t.ce));
+ if(Math.abs(t.pe)>=th)hit.push('Put OI '+signed(t.pe));
+ if(!hit.length){box.style.display='none';return;}
+ box.textContent='⚠ Last 5 min: '+hit.join(' · ');
+ box.style.display='block';
+ const now=Date.now();
+ if(now-lastAlert>120000){
+  lastAlert=now;
+  try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted')new Notification('NIFTY OI alert',{body:hit.join(' · ')});}catch(e){}
+ }
+}
+function enableNotify(){
+ try{
+  if(!window.Notification){alert('Notifications are not supported here.');return;}
+  Notification.requestPermission();
+ }catch(e){}
+}
 function render(){
  if(!latest)return;
  const d=latest;
- setText('spot',fmt(d.last_price));
- setText('expiry',fmtExpiry(d.expiry));
- setText('atm',fmt(d.atm));
- setText('pcr',fmt(d.pcr));
- setText('ce',fmt(d.ce_total));
- setText('pe',fmt(d.pe_total));
- const totals=d.timeframes?.[String(tf)]||{};
+ setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'')+(d.note?' · '+d.note:''));
+ const cd=curData();
+ if(!cd)return;
+ const bar=document.getElementById('expBar');
+ const list=d.expiries||[];
+ bar.innerHTML=list.length>1?list.map(e=>'<button data-k="'+String(e.key).replace(/"/g,'')+'" class="'+(e.key===sel?'active':'')+'">'+fmtExpiry(e.raw)+'</button>').join(''):'';
+ bar.querySelectorAll('button').forEach((b,i)=>{b.onclick=()=>pickExp(list[i].key);});
+ setText('spot',fmt(cd.spot));
+ setText('expiry',fmtExpiry(cd.expiry));
+ setText('atm',fmt(cd.atm));
+ setText('pcr',fmt(cd.pcr));
+ setText('ce',fmt(cd.ce_total));
+ setText('pe',fmt(cd.pe_total));
+ const day=cd.day||{};
+ setText('dayCe',signed(day.ce));
+ setText('dayPe',signed(day.pe));
+ setText('dayCePct',pct(day.ce_pct));
+ setText('dayPePct',pct(day.pe_pct));
+ setText('daySince',day.since?('Counted since '+day.since+' IST · '+(day.date||'')):'');
+ const lv=cd.levels||{};
+ const lvl=a=>(a||[]).map(x=>'<div class="lvl"><b>'+fmt(x.strike)+'</b> · '+fmt(x.oi)+'</div>').join('')||'—';
+ document.getElementById('resList').innerHTML=lvl(lv.res);
+ document.getElementById('supList').innerHTML=lvl(lv.sup);
+ setText('maxPain',fmt(lv.max_pain));
+ const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
- document.getElementById('rows').innerHTML=(d.rows||[]).map(r=>
- `<tr class="${r.is_atm?'atm':''}"><td class="red">${fmt(r.ce_oi)}</td><td class="red">${signed(r['ce_'+tf+'m'])}</td><td>${fmt(r.strike)}</td><td class="green">${signed(r['pe_'+tf+'m'])}</td><td class="green">${fmt(r.pe_oi)}</td></tr>`
+ document.getElementById('rows').innerHTML=(cd.rows||[]).map(r=>
+ '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tf+'m'])+'</td><td>'+fmt(r.strike)+'</td><td class="green">'+signed(r['pe_'+tf+'m'])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
- setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+
- ' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:''));
+ renderPrice(cd);
+ document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm);
+ document.getElementById('pcrChart').innerHTML=lineChart(cd.trend);
+ checkAlert(cd);
 }
 async function load(){
  try{latest=await(await fetch('/data',{cache:'no-store'})).json();render();}
  catch(e){document.getElementById('status').textContent='Dashboard connection error: '+e;}
 }
+try{const v=localStorage.getItem('alertTh');if(v)document.getElementById('alertTh').value=v;}catch(e){}
+document.getElementById('alertTh').addEventListener('change',e=>{try{localStorage.setItem('alertTh',e.target.value);}catch(x){}render();});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
 load();setInterval(load,5000);
 </script>
 </body>
 </html>"""
+
 
 def number(value):
     try:
         return float(value) if value is not None else 0.0
     except (TypeError, ValueError):
         return 0.0
+
+
+def num_or_none(value):
+    if value is None or isinstance(value, (dict, list, bool)):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+LTP_KEYS = ("ltp", "last_price", "last_traded_price", "lp")
+VOL_KEYS = ("volume", "vol", "total_volume", "traded_volume", "total_traded_volume")
+IV_KEYS = ("iv", "implied_volatility", "impliedVolatility")
+
+
+def pick(leg, keys):
+    for k in keys:
+        v = leg.get(k)
+        if v is not None:
+            return v
+    return None
+
+
+def leg_info(leg):
+    """OI is known to exist; price/volume/IV are read only if the response has them."""
+    if not isinstance(leg, dict):
+        return {"oi": 0.0, "ltp": None, "vol": None, "iv": None}
+    ltp = num_or_none(pick(leg, LTP_KEYS))
+    return {
+        "oi": number(leg.get("open_interest")),
+        "ltp": ltp / 100 if ltp is not None else None,  # SAHI prices are in paise
+        "vol": num_or_none(pick(leg, VOL_KEYS)),
+        "iv": num_or_none(pick(leg, IV_KEYS)),
+    }
+
 
 def make_api():
     key_id = os.environ["SAHI_KEY_ID"].strip()
@@ -203,10 +421,226 @@ def make_api():
         scopes=[SahiAPI.SCOPE_MARKETDATA_READ],
     )
 
-def get_leg_oi(leg):
-    if not isinstance(leg, dict):
-        return 0.0
-    return number(leg.get("open_interest"))
+
+def find_method(obj, *keywords):
+    for name in dir(obj):
+        if name.startswith("_"):
+            continue
+        low = name.lower()
+        if all(k in low for k in keywords):
+            attr = getattr(obj, name, None)
+            if callable(attr):
+                return attr
+    return None
+
+
+def flex_call(func, first, **named):
+    sig = inspect.signature(func)
+    positional = [p for p in sig.parameters.values()
+                  if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    args = [first] if positional else []
+    kwargs = {k: v for k, v in named.items() if k in sig.parameters}
+    return func(*args, **kwargs)
+
+
+def extract_expiries(data):
+    if isinstance(data, dict):
+        for key in ("expiries", "expiry_dates", "expiry", "data", "result"):
+            if key in data:
+                return extract_expiries(data[key])
+        return []
+    if isinstance(data, list):
+        out = []
+        for item in data:
+            if isinstance(item, dict):
+                for key in ("expiry", "expiry_date", "date", "value"):
+                    if key in item:
+                        out.append(item[key])
+                        break
+            else:
+                out.append(item)
+        return out
+    return []
+
+
+def chain_key(chain):
+    return str(chain.get("expiry"))
+
+
+def fetch_chains(api):
+    """Nearest expiry always; one more expiry only if the SDK allows it (all guarded)."""
+    chain0 = api.get_option_chain(UNDERLYING_ID)
+    chains = [chain0]
+    if not EXTRA_EXPIRIES or not extra_state["enabled"]:
+        return chains
+    try:
+        sig = inspect.signature(api.get_option_chain)
+        exp_param = next((n for n in sig.parameters if "expir" in n.lower()), None)
+        exp_fn = find_method(api, "expir")
+        if not exp_param or not exp_fn:
+            raise RuntimeError("SDK has no expiry parameter or method")
+        k0 = chain_key(chain0)
+        extra = None
+        value = extra_state["value"]
+        if value is not None:
+            try:
+                c = api.get_option_chain(UNDERLYING_ID, **{exp_param: value})
+                if chain_key(c) != k0 and (c.get("strikes") or []):
+                    extra = c
+            except Exception:
+                extra = None
+        if extra is None:
+            exps = extract_expiries(flex_call(exp_fn, UNDERLYING_ID))
+            for e in exps[:6]:
+                c = api.get_option_chain(UNDERLYING_ID, **{exp_param: e})
+                if chain_key(c) != k0 and (c.get("strikes") or []):
+                    extra_state["value"] = e
+                    extra = c
+                    break
+        if extra is None:
+            raise RuntimeError("no second expiry found")
+        chains.append(extra)
+        extra_state["fails"] = 0
+        extra_state["note"] = ""
+    except Exception as exc:
+        extra_state["fails"] += 1
+        extra_state["value"] = None
+        extra_state["note"] = f"Extra expiry unavailable: {type(exc).__name__}: {exc}"[:200]
+        if extra_state["fails"] >= 5:
+            extra_state["enabled"] = False  # stop trying until restart
+    return chains
+
+
+def max_pain(parsed):
+    best = None
+    for k in (r["strike"] for r in parsed):
+        pain = sum(max(0.0, k - r["strike"]) * r["ce_oi"] + max(0.0, r["strike"] - k) * r["pe_oi"]
+                   for r in parsed)
+        if best is None or pain < best[1]:
+            best = (k, pain)
+    return best[0] if best else None
+
+
+def process_chain(chain, key, now):
+    st = store.setdefault(key, {"history": [], "baseline": None, "pcr": []})
+    history = st["history"]
+
+    raw_ltp = number(chain.get("last_price"))
+    # Sahi prices and strikes are paise; dashboard displays rupees.
+    spot = raw_ltp / 100 if raw_ltp else None
+
+    parsed = []
+    snapshot = {}
+    ce_total = 0.0
+    pe_total = 0.0
+
+    for item in chain.get("strikes") or []:
+        strike = number(item.get("strike")) / 100
+        if not strike:
+            continue
+        ce = leg_info(item.get("ce"))
+        pe = leg_info(item.get("pe"))
+        ce_total += ce["oi"]
+        pe_total += pe["oi"]
+        strike_key = str(int(strike)) if strike.is_integer() else str(strike)
+        snapshot[strike_key] = {"ce": ce["oi"], "pe": pe["oi"]}
+        parsed.append({
+            "strike": strike, "ce_oi": ce["oi"], "pe_oi": pe["oi"],
+            "ce_ltp": ce["ltp"], "pe_ltp": pe["ltp"],
+            "ce_vol": ce["vol"], "pe_vol": pe["vol"],
+            "ce_iv": ce["iv"], "pe_iv": pe["iv"],
+        })
+
+    # --- Day baseline: first snapshot of the IST day for this expiry ---
+    now_ist = datetime.now(IST)
+    today = now_ist.strftime("%Y-%m-%d")
+    base = st["baseline"]
+    if base is None or base["date"] != today:
+        base = st["baseline"] = {"date": today, "time": now_ist.strftime("%H:%M"),
+                                 "ce": ce_total, "pe": pe_total}
+    day = {
+        "since": base["time"],
+        "date": base["date"],
+        "ce": ce_total - base["ce"],
+        "pe": pe_total - base["pe"],
+        "ce_pct": ((ce_total - base["ce"]) / base["ce"] * 100) if base["ce"] else None,
+        "pe_pct": ((pe_total - base["pe"]) / base["pe"] * 100) if base["pe"] else None,
+    }
+
+    history.append((now, snapshot))
+    history[:] = history[-800:]
+
+    atm = min((r["strike"] for r in parsed), key=lambda x: abs(x - spot)) if parsed and spot else None
+
+    def delta(strike, side, seconds):
+        if strike is None:
+            return None
+        strike_key = str(int(strike)) if float(strike).is_integer() else str(strike)
+        target = now - seconds
+        for ts, old_values in reversed(history[:-1]):
+            if ts <= target and strike_key in old_values:
+                return snapshot[strike_key][side] - old_values[strike_key][side]
+        return None
+
+    selected = sorted(parsed, key=lambda r: abs(r["strike"] - atm))[:11] if atm is not None else parsed[:11]
+    selected.sort(key=lambda r: r["strike"])
+    rows = []
+    for row in selected:
+        out = dict(row, is_atm=(row["strike"] == atm))
+        for minutes in (2, 3, 5):
+            out[f"ce_{minutes}m"] = delta(row["strike"], "ce", minutes * 60)
+            out[f"pe_{minutes}m"] = delta(row["strike"], "pe", minutes * 60)
+        rows.append(out)
+
+    timeframes = {}
+    for minutes in (2, 3, 5):
+        ce_change = pe_change = None
+        target = now - minutes * 60
+        old_snapshot = None
+        for ts, old_values in reversed(history[:-1]):
+            if ts <= target:
+                old_snapshot = old_values
+                break
+        if old_snapshot is not None:
+            ce_change = ce_total - sum(v["ce"] for v in old_snapshot.values())
+            pe_change = pe_total - sum(v["pe"] for v in old_snapshot.values())
+        timeframes[str(minutes)] = {"ce": ce_change, "pe": pe_change}
+
+    # --- Key levels and chart data ---
+    ordered = sorted(parsed, key=lambda r: r["strike"])
+    levels = {
+        "res": [{"strike": r["strike"], "oi": r["ce_oi"]}
+                for r in sorted(parsed, key=lambda r: -r["ce_oi"])[:3]],
+        "sup": [{"strike": r["strike"], "oi": r["pe_oi"]}
+                for r in sorted(parsed, key=lambda r: -r["pe_oi"])[:3]],
+        "max_pain": max_pain(parsed),
+    }
+    chart = []
+    if ordered and atm is not None:
+        idx = next((i for i, r in enumerate(ordered) if r["strike"] == atm), 0)
+        chart = [{"strike": r["strike"], "ce": r["ce_oi"], "pe": r["pe_oi"]}
+                 for r in ordered[max(0, idx - 7): idx + 8]]
+
+    pcr = round(pe_total / ce_total, 3) if ce_total else None
+    if pcr is not None:
+        st["pcr"].append([int(now * 1000), pcr])
+        st["pcr"][:] = st["pcr"][-TREND_POINTS:]
+
+    return {
+        "expiry": chain.get("expiry"),
+        "spot": spot,
+        "atm": atm,
+        "pcr": pcr,
+        "ce_total": ce_total,
+        "pe_total": pe_total,
+        "rows": rows,
+        "timeframes": timeframes,
+        "day": day,
+        "levels": levels,
+        "chart": chart,
+        "trend": list(st["pcr"]),
+    }
+
 
 def poll_loop():
     global api
@@ -215,109 +649,90 @@ def poll_loop():
             if api is None:
                 api = make_api()
 
-            chain = api.get_option_chain(UNDERLYING_ID)
-            raw_ltp = number(chain.get("last_price"))
-            # Sahi prices and strikes are paise; dashboard displays rupees.
-            spot = raw_ltp / 100 if raw_ltp else None
-
+            chains = fetch_chains(api)
             now = time.time()
-            parsed = []
-            snapshot = {}
-            ce_total = 0.0
-            pe_total = 0.0
-
-            for item in chain.get("strikes") or []:
-                # API strike is paise, while the UI displays rupees.
-                strike = number(item.get("strike")) / 100
-                if not strike:
+            data = {}
+            order = []
+            for chain in chains:
+                key = chain_key(chain)
+                if key in data:
                     continue
+                data[key] = process_chain(chain, key, now)
+                order.append(key)
+            for stale in [k for k in store if k not in data]:
+                del store[stale]
 
-                ce = item.get("ce")
-                pe = item.get("pe")
-                ce_oi = get_leg_oi(ce)
-                pe_oi = get_leg_oi(pe)
-                ce_total += ce_oi
-                pe_total += pe_oi
-
-                strike_key = str(int(strike)) if strike.is_integer() else str(strike)
-                snapshot[strike_key] = {"ce": ce_oi, "pe": pe_oi}
-                parsed.append({"strike": strike, "ce_oi": ce_oi, "pe_oi": pe_oi})
-
-            history.append((now, snapshot))
-            history[:] = history[-800:]
-
-            atm = min((r["strike"] for r in parsed), key=lambda x: abs(x-spot)) if parsed and spot else None
-
-            def delta(strike, side, seconds):
-                if strike is None:
-                    return None
-                strike_key = str(int(strike)) if float(strike).is_integer() else str(strike)
-                target = now - seconds
-                for ts, old_values in reversed(history[:-1]):
-                    if ts <= target and strike_key in old_values:
-                        return snapshot[strike_key][side] - old_values[strike_key][side]
-                return None
-
-            selected = sorted(parsed, key=lambda r: abs(r["strike"]-atm))[:11] if atm is not None else parsed[:11]
-            selected.sort(key=lambda r: r["strike"])
-            rows = []
-            for row in selected:
-                out = dict(row, is_atm=(row["strike"] == atm))
-                for minutes in (2, 3, 5):
-                    out[f"ce_{minutes}m"] = delta(row["strike"], "ce", minutes*60)
-                    out[f"pe_{minutes}m"] = delta(row["strike"], "pe", minutes*60)
-                rows.append(out)
-
-            timeframes = {}
-            for minutes in (2, 3, 5):
-                # Sum OI change across the full option chain, not ATM alone.
-                ce_change = delta_total = None
-                target = now - minutes*60
-                old_snapshot = None
-                for ts, old_values in reversed(history[:-1]):
-                    if ts <= target:
-                        old_snapshot = old_values
-                        break
-                if old_snapshot is not None:
-                    old_ce = sum(v["ce"] for v in old_snapshot.values())
-                    old_pe = sum(v["pe"] for v in old_snapshot.values())
-                    ce_change = ce_total - old_ce
-                    delta_total = pe_total - old_pe
-                timeframes[str(minutes)] = {"ce": ce_change, "pe": delta_total}
+            first = chains[0]
+            raw_sample.clear()
+            raw_sample.update(
+                keys=list(first.keys()),
+                first_strike=(first.get("strikes") or [None])[0],
+            )
 
             with lock:
-                state.update(
+                payload.update(
                     connected=True,
                     error="",
-                    updated=datetime.now().strftime("%d-%b %Y %H:%M:%S"),
-                    expiry=chain.get("expiry"),
-                    last_price=spot,
-                    atm=atm,
-                    pcr=round(pe_total/ce_total, 3) if ce_total else None,
-                    ce_total=ce_total,
-                    pe_total=pe_total,
-                    rows=rows,
-                    timeframes=timeframes,
+                    note=extra_state["note"],
+                    updated=datetime.now(IST).strftime("%d-%b %Y %H:%M:%S"),
+                    expiries=[{"key": k, "raw": data[k]["expiry"]} for k in order],
+                    data=data,
                 )
 
         except Exception as exc:
             with lock:
-                state.update(connected=False, error=f"{type(exc).__name__}: {exc}")
+                payload.update(connected=False, error=f"{type(exc).__name__}: {exc}")
             # Re-create the client on the next cycle after an API/authentication error.
             api = None
 
         time.sleep(REFRESH_SECONDS)
 
+
 class Handler(BaseHTTPRequestHandler):
+    def authorized(self):
+        if not DASH_PASSWORD:
+            return True
+        header = self.headers.get("Authorization", "")
+        if header.startswith("Basic "):
+            try:
+                decoded = base64.b64decode(header[6:]).decode("utf-8", "ignore")
+                password = decoded.split(":", 1)[1] if ":" in decoded else ""
+                return hmac.compare_digest(password.encode(), DASH_PASSWORD.encode())
+            except Exception:
+                return False
+        return False
+
     def do_GET(self):
         path = urlparse(self.path).path
+        if path in ("/", "/data", "/raw") and not self.authorized():
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
         if path == "/":
             body = PAGE.encode()
             content_type = "text/html; charset=utf-8"
         elif path == "/data":
             with lock:
-                body = json.dumps(state).encode()
+                body = json.dumps(payload).encode()
             content_type = "application/json; charset=utf-8"
+        elif path == "/raw":
+            body = json.dumps(raw_sample, default=str, indent=2).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/manifest.json":
+            body = MANIFEST
+            content_type = "application/manifest+json"
+        elif path == "/icon-192.png":
+            body = ICON_192
+            content_type = "image/png"
+        elif path == "/icon-512.png":
+            body = ICON_512
+            content_type = "image/png"
+        elif path == "/sw.js":
+            body = SERVICE_WORKER
+            content_type = "application/javascript"
         elif path == "/health":
             body = b'{"ok":true}'
             content_type = "application/json"
@@ -335,6 +750,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
+
 def main():
     required = ("SAHI_KEY_ID", "SAHI_SECRET")
     missing = [name for name in required if not os.environ.get(name, "").strip()]
@@ -343,9 +759,9 @@ def main():
 
     threading.Thread(target=poll_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"NIFTY Quick OI listening on port {PORT}", flush=True)
+    print(f"NIFTY Quick OI dashboard listening on port {PORT}", flush=True)
     server.serve_forever()
+
 
 if __name__ == "__main__":
     main()
-
