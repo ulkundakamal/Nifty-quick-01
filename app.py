@@ -15,6 +15,11 @@ from sahiapi import SahiAPI
 UNDERLYING_ID = 10854
 REFRESH_SECONDS = 30
 EXTRA_EXPIRIES = 6      # how many extra (later) expiries to try to load besides the nearest
+DHAN_CLIENT_ID = os.environ.get("DHAN_CLIENT_ID", "").strip()
+DHAN_TOKEN = os.environ.get("DHAN_ACCESS_TOKEN", "").strip()
+# (name, Dhan security id, support/resistance range in points) - BANKNIFTY and SENSEX come from Dhan
+DHAN_INDICES = [("BANKNIFTY", 25, 1000), ("SENSEX", 51, 1000)]
+DHAN_EXPIRIES = 2       # nearest N expiries per Dhan index (Dhan allows 1 option-chain request per 3 s)
 LEVEL_RANGE = 500       # support/resistance strength is judged within +/- this many points of ATM
 STRONG_RATIO = 0.8      # OI >= 80% of the window's highest OI  -> Strong
 MEDIUM_RATIO = 0.5      # OI >= 50% of the window's highest OI  -> Medium
@@ -59,6 +64,22 @@ raw_sample = {}
 extra_state = {"enabled": True, "value": None, "fails": 0, "note": ""}
 lock = threading.Lock()
 api = None
+sahi_part = {"expiries": [], "data": {}}
+dhan_part = {"expiries": [], "data": {}, "note": ""}
+dhan_raw = {}
+
+
+def merge_payload():
+    """Combine NIFTY (SAHI) and BANKNIFTY/SENSEX (Dhan). Call while holding `lock`."""
+    exps = [dict(e, idx="NIFTY") for e in sahi_part["expiries"]] + list(dhan_part["expiries"])
+    data = dict(sahi_part["data"])
+    data.update(dhan_part["data"])
+    idxs = []
+    for n in ["NIFTY"] + [n for n, _i, _r in DHAN_INDICES]:
+        if n not in idxs and any(e.get("idx") == n for e in exps):
+            idxs.append(n)
+    payload.update(expiries=exps, data=data, indices=idxs, dhan_note=dhan_part["note"])
+
 
 PAGE = r"""<!doctype html>
 <html lang="en">
@@ -168,6 +189,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   #topPanel #spotChg,#topPanel #pcrChg{font-size:8.5px!important;margin-top:1px!important}
   #topPanel .tabs button{font-size:10.5px;padding:6px 12px}
 }
+.pu{flex-wrap:nowrap;gap:5px;margin:6px 0}
+.pu button{flex:1 1 0;min-width:0;padding:7px 0;font-size:12px}
 .pt{min-width:0}
 .pt th,.pt td{text-align:center!important;padding:6px 2px;font-size:11px;width:auto!important}
 .pt .tag{font-size:8px}
@@ -181,6 +204,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="alertBox"></div>
 <section class="panel" id="topPanel">
 <span id="expiry" style="display:none"></span><span id="atm" style="display:none"></span>
+<div class="tabs" id="idxBar"></div>
 <div class="tabs" id="expBar"></div>
 <div class="metrics" style="margin-top:10px">
 <div class="metric tg" id="m_spot" onclick="mTog('spot')"><div class="label">NIFTY 50 SPOT <span class="ar">▼</span></div><div class="value purple" id="spot">—</div><div class="label" id="spotChg" style="font-weight:700;margin-top:3px"></div></div>
@@ -188,6 +212,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div>
+<div id="mood" style="margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.4;display:none"></div>
 <div id="lvlLine" style="margin-top:8px;font-size:11px;line-height:1.5;display:flex;justify-content:space-between;gap:8px"></div>
 </section>
 <section class="panel dayp" id="pTod"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
@@ -220,7 +245,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
 </tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
 </section>
-<section class="panel"><h2>Price · Volume · Build-up <span class="status">(vs previous close)</span></h2>
+<section class="panel"><h2>Price · Volume · Build-up <span class="status" id="puLab">(vs previous close)</span></h2>
+<div class="tabs pu" id="puTabs"><button data-p="prev">Prev</button><button data-p="2">2m</button><button data-p="5">5m</button><button data-p="15">15m</button><button data-p="30">30m</button><button data-p="60">1h</button><button data-p="120">2h</button><button data-p="day">Day</button></div>
 <div id="priceMsg" class="status"></div>
 <div class="status" style="margin-bottom:4px">Long Build-up = price↑ OI↑ · Short Build-up = price↓ OI↑ · Short Covering = price↑ OI↓ · Long Unwinding = price↓ OI↓. Indicative only.</div>
 <div class="tablewrap"><table class="pt"><thead id="priceHead"></thead><tbody id="priceBody"></tbody></table></div>
@@ -241,6 +267,14 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <span>lakh</span>
 <button id="notifyBtn" onclick="enableNotify()">Enable notifications</button>
 </div>
+<div class="alertrow" style="margin-top:10px">
+<label style="display:flex;align-items:center;gap:6px"><input id="buOn" type="checkbox" checked> Alert on <b>Long Build-up</b> (price↑ + OI↑) in last</label>
+<select id="buMin" style="padding:7px;border:1px solid #d8d1e1;border-radius:8px;font-size:14px"><option value="2">2 min</option><option value="3" selected>3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option></select>
+<span>OI added ≥</span>
+<input id="buTh" type="number" min="0" step="10" value="100" style="width:80px">
+<span>thousand</span>
+</div>
+<div id="buBox" style="display:none;background:#e1f5e8;border:1px solid #9fd3b1;color:#0b6b38;border-radius:12px;padding:8px 12px;margin-top:8px;font-weight:700;font-size:13px;line-height:1.5"></div>
 <div class="status" style="margin-top:6px">Works only while this page is open on your phone. It is not a background push alert.</div>
 </section>
 <section class="panel status" id="status">Connecting to SAHI…</section>
@@ -252,7 +286,9 @@ try{['spot','pcr'].forEach(function(k){if(localStorage.getItem('m_'+k)==='0')doc
 function swTog(){var b=document.getElementById('swB'),a=document.getElementById('swA'),h=b.style.display==='none';b.style.display=h?'':'none';a.textContent=h?'▼':'▶';try{localStorage.setItem('swOpen',h?'1':'0')}catch(e){}}
 try{if(localStorage.getItem('swOpen')==='0'){document.addEventListener('DOMContentLoaded',swTog)}}catch(e){}
 
-let tf=2,latest=null,sel=null,lastAlert=0;
+let tf=2,latest=null,sel=null,lastAlert=0,idx='NIFTY';
+const expList=()=>((latest&&latest.expiries)||[]).filter(e=>(e.idx||'NIFTY')===idx);
+function pickIdx(n){idx=n;sel=null;barSel=null;render();}
 try{sel=localStorage.getItem('exp');}catch(e){}
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
@@ -297,8 +333,8 @@ function openExp(list){
 }
 function curData(){
  if(!latest||!latest.data)return null;
- const list=latest.expiries||[];
- if(!sel||!latest.data[sel]) sel=list.length?list[0].key:null;
+ const list=expList();
+ if(!sel||!latest.data[sel]||!list.some(e=>e.key===sel)) sel=list.length?list[0].key:null;
  return sel?latest.data[sel]:null;
 }
 let barSel=null;
@@ -348,10 +384,24 @@ function lineChart(pts){
   '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(pts[pts.length-1][0])+'</text>'+
   '</svg>';
 }
-function bu(r,s){
- const l=r[s+'_ltp'],pc=r[s+'_pc'],oi=r[s+'_oi'],po=r[s+'_poi'];
- if(l==null||pc==null||po==null||!l||!pc)return null;
- const pu=l>pc,pd=l<pc,ou=oi>po,od=oi<po;
+let puT='prev';
+function pkey(){return puT==='day'?'day':(puT+'m');}
+function legMetrics(r,s){
+ const l=r[s+'_ltp'];
+ if(l==null||!l)return null;
+ if(puT==='prev'){
+  const pc=r[s+'_pc'],po=r[s+'_poi'];
+  if(!pc||po==null)return {pchg:null,oichg:null,pct:null};
+  return {pchg:l-pc,oichg:r[s+'_oi']-po,pct:(l-pc)/pc*100};
+ }
+ const k=pkey(),pchg=r[s+'_p'+k],oichg=r[s+'_'+k];
+ if(pchg==null||oichg==null)return {pchg:null,oichg:null,pct:null};
+ const base=l-pchg;
+ return {pchg:pchg,oichg:oichg,pct:base?pchg/base*100:null};
+}
+function bu(m){
+ if(!m||m.pchg==null||m.oichg==null)return null;
+ const pu=m.pchg>0,pd=m.pchg<0,ou=m.oichg>0,od=m.oichg<0;
  if(pu&&ou)return ['Long Build-up','green'];
  if(pd&&ou)return ['Short Build-up','red'];
  if(pu&&od)return ['Short Covering','green'];
@@ -359,17 +409,21 @@ function bu(r,s){
  return null;
 }
 function legCells(r,s){
- const l=r[s+'_ltp'],pc=r[s+'_pc'],v=r[s+'_vol'],bq=r[s+'_bq'],aq=r[s+'_aq'];
- const pct=(l!=null&&pc)?(l-pc)/pc*100:null;
+ const l=r[s+'_ltp'],v=r[s+'_vol'],bq=r[s+'_bq'],aq=r[s+'_aq'];
+ const m=legMetrics(r,s),pct=m?m.pct:null;
  const cl=pct==null||pct===0?'':(pct>0?'green':'red');
- const b=bu(r,s);
+ const b=bu(m);
  let ba='';
  if(bq!=null&&aq!=null&&(bq||aq))ba='<div class="tag '+(bq>aq?'green':'red')+'">'+(bq>aq?'Buyers more':'Sellers more')+'</div>';
  const ltpC='<td class="'+cl+'">'+(l==null?'—':l.toFixed(2))+(pct==null?'':'<div class="pctsm '+cl+'">'+(pct>0?'+':'')+pct.toFixed(1)+'%</div>')+(b?'<div class="tag '+b[1]+'">'+b[0]+'</div>':'')+'</td>';
  const volC='<td>'+fmt(v)+ba+'</td>';
  return s==='ce'?[volC,ltpC]:[ltpC,volC];
 }
+function pickPu(t){puT=t;render();}
 function renderPrice(cd){
+ document.querySelectorAll('#puTabs button').forEach(b=>{b.className=(b.getAttribute('data-p')===puT)?'active':'';b.onclick=()=>pickPu(b.getAttribute('data-p'));});
+ const lab={prev:'(vs previous close)',day:'(since 09:15)'}[puT]||('(last '+(puT>=60?(puT/60)+' hr':puT+' min')+')');
+ setText('puLab',lab);
  const rows=cd.rows||[];
  const head=document.getElementById('priceHead'),body=document.getElementById('priceBody');
  if(!rows.some(r=>r.ce_ltp!=null||r.pe_ltp!=null||r.ce_vol!=null||r.pe_vol!=null)){
@@ -380,6 +434,29 @@ function renderPrice(cd){
  setText('priceMsg','');
  head.innerHTML='<tr><th>CE Vol</th><th>CE LTP</th><th>STRIKE</th><th>PE LTP</th><th>PE Vol</th></tr>';
  body.innerHTML=rows.map(r=>{const c=legCells(r,'ce'),p=legCells(r,'pe');return '<tr class="'+(r.is_atm?'atm':'')+'">'+c[0]+c[1]+'<td>'+fmt(r.strike)+'</td>'+p[0]+p[1]+'</tr>';}).join('');
+}
+function moodRender(cd){
+ const el=document.getElementById('mood');
+ const day=cd.day,sc=cd.spot_chg;
+ if(!day||day.ce==null||sc==null){el.style.display='none';return;}
+ let sc_=0;const why=[];
+ const pcr=cd.pcr;
+ if(pcr!=null){if(pcr>=1.1){sc_++;why.push('PCR high');}else if(pcr<=0.8){sc_--;why.push('PCR low');}}
+ const dp=day.pe||0,dc=day.ce||0;
+ if(dp>0&&dp>dc*1.2){sc_++;why.push('Put OI adding more');}
+ else if(dc>0&&dc>dp*1.2){sc_--;why.push('Call OI adding more');}
+ else if(dc<0&&dp>=0){sc_++;why.push('Call OI reducing');}
+ else if(dp<0&&dc>=0){sc_--;why.push('Put OI reducing');}
+ const pc=sc.pct;
+ if(pc!=null){if(pc>=0.15){sc_++;why.push('Spot up');}else if(pc<=-0.15){sc_--;why.push('Spot down');}}
+ const t=cd.timeframes&&cd.timeframes['15'];
+ if(t&&t.ce!=null){const d=(t.pe||0)-(t.ce||0);if(d>0&&Math.abs(d)>Math.abs(t.ce||0)*0.2){sc_++;why.push('15m: Put side stronger');}else if(d<0&&Math.abs(d)>Math.abs(t.pe||0)*0.2){sc_--;why.push('15m: Call side stronger');}}
+ let name,bg,col;
+ if(sc_>=2){name='BULLISH (তেজি)';bg='#dff3e6';col='#087b42';}
+ else if(sc_<=-2){name='BEARISH (মন্দা)';bg='#fbe0e0';col='#c52b2b';}
+ else{name='SIDEWAYS (পাশাপাশি)';bg='#fff3cd';col='#8a6200';}
+ el.style.display='block';el.style.background=bg;el.style.color=col;
+ el.innerHTML='<b style="font-size:14px">'+name+'</b> <span style="opacity:.8">· score '+(sc_>0?'+':'')+sc_+'</span><div style="font-size:10.5px;margin-top:2px">'+(why.length?why.join(' · '):'No clear signal')+' · indicative only</div>';
 }
 function lvlRender(cd){
  const el=document.getElementById('lvlLine'),rows=cd.rows||[],sp=cd.spot;
@@ -402,6 +479,31 @@ function checkStale(){
  b.textContent=m;b.style.display=m?'block':'none';
 }
 setInterval(checkStale,5000);
+let lastBu=0;
+function checkBuildup(cd){
+ const box=document.getElementById('buBox');
+ if(!document.getElementById('buOn').checked){box.style.display='none';return;}
+ const m=document.getElementById('buMin').value;
+ const th=(Number(document.getElementById('buTh').value)||0)*1000;
+ const hits=[];
+ (cd.rows||[]).forEach(r=>{
+  ['ce','pe'].forEach(sd=>{
+   const p=r[sd+'_p'+m+'m'],o=r[sd+'_'+m+'m'];
+   if(p!=null&&o!=null&&p>0&&o>0&&o>=th){
+    hits.push(fmt(r.strike)+' '+sd.toUpperCase()+' Long Build-up · OI '+signed(o)+' · price +'+p.toFixed(2));
+   }
+  });
+ });
+ if(!hits.length){box.style.display='none';return;}
+ box.innerHTML='🟢 Last '+m+' min:<br>'+hits.slice(0,6).join('<br>')+(hits.length>6?'<br>+'+(hits.length-6)+' more':'');
+ box.style.display='block';
+ const now=Date.now();
+ if(now-lastBu>120000){
+  lastBu=now;
+  try{if(navigator.vibrate)navigator.vibrate([150,80,150]);}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted')new Notification('Long Build-up',{body:hits.slice(0,3).join(' | ')});}catch(e){}
+ }
+}
 function checkAlert(cd){
  const box=document.getElementById('alertBox');
  const am=document.getElementById('alertMin').value;
@@ -430,15 +532,20 @@ function enableNotify(){
 function render(){
  if(!latest)return;
  const d=latest;
- setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'')+(d.note?' · '+d.note:''));
+ setText('status',(d.connected?'CONNECTED':'NOT CONNECTED')+' · Last update: '+(d.updated||'—')+(d.error?' · '+d.error:'')+(d.note?' · '+d.note:'')+(d.dhan_note?' · '+d.dhan_note:''));
  checkStale();
  const cd=curData();
  if(!cd)return;
  lvlRender(cd);
+ moodRender(cd);
+ checkBuildup(cd);
  const lateT=(cd.day&&cd.day.late)?cd.day.since:((cd.pcr_chg&&cd.pcr_chg.late)?cd.pcr_chg.since:null);
  if(lateT)setText('status',document.getElementById('status').textContent+' · Note: counting started '+lateT+' (service started after 09:15)');
+ const ib=document.getElementById('idxBar'),ids=d.indices||['NIFTY'];
+ ib.innerHTML=ids.length>1?ids.map(n=>'<button data-n="'+n+'" class="'+(n===idx?'active':'')+'">'+n+'</button>').join(''):'';
+ ib.querySelectorAll('button').forEach(b=>{b.onclick=()=>pickIdx(b.getAttribute('data-n'));});
  const bar=document.getElementById('expBar');
- const list=d.expiries||[];
+ const list=expList();
  const curE=list.find(e=>e.key===sel);
  bar.innerHTML=list.length>1?'<button id="expBtn" class="expb">'+(curE?fmtExpiry(curE.raw):'—')+' ▼</button>':'';
  const eb=document.getElementById('expBtn');
@@ -493,6 +600,8 @@ async function load(){
  catch(e){document.getElementById('status').textContent='Dashboard connection error: '+e;}
 }
 try{const v=localStorage.getItem('alertTh');if(v)document.getElementById('alertTh').value=v;}catch(e){}
+try{['buOn','buMin','buTh'].forEach(id=>{const v=localStorage.getItem(id);if(v!=null){const e=document.getElementById(id);if(e.type==='checkbox')e.checked=(v==='1');else e.value=v;}});}catch(e){}
+['buOn','buMin','buTh'].forEach(id=>{document.getElementById(id).addEventListener('change',e=>{try{localStorage.setItem(id,e.target.type==='checkbox'?(e.target.checked?'1':'0'):e.target.value);}catch(x){}render();});});
 try{const m=localStorage.getItem('alertMin');if(m)document.getElementById('alertMin').value=m;}catch(e){}
 document.getElementById('alertMin').addEventListener('change',e=>{try{localStorage.setItem('alertMin',e.target.value);}catch(x){}render();});
 document.getElementById('alertTh').addEventListener('change',e=>{try{localStorage.setItem('alertTh',e.target.value);}catch(x){}render();});
@@ -698,7 +807,7 @@ def process_chain(chain, key, now):
         ce_total += ce["oi"]
         pe_total += pe["oi"]
         strike_key = str(int(strike)) if strike.is_integer() else str(strike)
-        snapshot[strike_key] = {"ce": ce["oi"], "pe": pe["oi"]}
+        snapshot[strike_key] = {"ce": ce["oi"], "pe": pe["oi"], "cp": ce["ltp"], "pp": pe["ltp"]}
         parsed.append({
             "strike": strike, "ce_oi": ce["oi"], "pe_oi": pe["oi"],
             "ce_ltp": ce["ltp"], "pe_ltp": pe["ltp"],
@@ -767,6 +876,20 @@ def process_chain(chain, key, now):
                 return snapshot[strike_key][side] - old_values[strike_key][side]
         return None
 
+    def pdelta(strike, side, seconds):
+        # option price change over the last `seconds` (None until enough history)
+        strike_key = str(int(strike)) if float(strike).is_integer() else str(strike)
+        field = "cp" if side == "ce" else "pp"
+        now_p = snapshot.get(strike_key, {}).get(field)
+        if now_p is None:
+            return None
+        target = now - seconds
+        for ts, old_values in reversed(history[:-1]):
+            old_p = old_values.get(strike_key, {}).get(field)
+            if ts <= target and old_p is not None:
+                return now_p - old_p
+        return None
+
     by_strike = sorted(parsed, key=lambda r: r["strike"])
     if atm is not None:
         ai = next((i for i, r in enumerate(by_strike) if r["strike"] == atm), 0)
@@ -779,14 +902,19 @@ def process_chain(chain, key, now):
         for minutes in WINDOWS:
             out[f"ce_{minutes}m"] = delta(row["strike"], "ce", minutes * 60)
             out[f"pe_{minutes}m"] = delta(row["strike"], "pe", minutes * 60)
+            out[f"ce_p{minutes}m"] = pdelta(row["strike"], "ce", minutes * 60)
+            out[f"pe_p{minutes}m"] = pdelta(row["strike"], "pe", minutes * 60)
         # whole-day change per strike (since the 09:15 baseline snapshot)
         sk = str(int(row["strike"])) if float(row["strike"]).is_integer() else str(row["strike"])
         bsnap = base["snap"] if base is not None else None
         if bsnap is not None and sk in bsnap and sk in snapshot:
             out["ce_day"] = snapshot[sk]["ce"] - bsnap[sk]["ce"]
             out["pe_day"] = snapshot[sk]["pe"] - bsnap[sk]["pe"]
+            for sd, fld in (("ce", "cp"), ("pe", "pp")):
+                a, b = snapshot[sk].get(fld), bsnap[sk].get(fld)
+                out[f"{sd}_pday"] = (a - b) if (a is not None and b is not None) else None
         else:
-            out["ce_day"] = out["pe_day"] = None
+            out["ce_day"] = out["pe_day"] = out["ce_pday"] = out["pe_pday"] = None
         rows.append(out)
 
     timeframes = {}
@@ -807,7 +935,7 @@ def process_chain(chain, key, now):
     # --- Key levels and chart data ---
     ordered = sorted(parsed, key=lambda r: r["strike"])
     # --- Support / Resistance tags on each displayed strike ---
-    window = [r for r in ordered if atm is not None and abs(r["strike"] - atm) <= LEVEL_RANGE] or ordered
+    window = [r for r in ordered if atm is not None and abs(r["strike"] - atm) <= (chain.get("_range") or LEVEL_RANGE)] or ordered
     max_ce = max((r["ce_oi"] for r in window if atm is None or r["strike"] >= atm), default=0)
     max_pe = max((r["pe_oi"] for r in window if atm is None or r["strike"] <= atm), default=0)
 
@@ -921,7 +1049,7 @@ def poll_loop():
                     continue
                 data[key] = process_chain(chain, key, now)
                 order.append(key)
-            for stale in [k for k in store if k not in data]:
+            for stale in [k for k in store if "|" not in k and k not in data]:
                 del store[stale]
 
             first = chains[0]
@@ -938,9 +1066,10 @@ def poll_loop():
                     note=extra_state["note"],
                     updated=datetime.now(IST).strftime("%d-%b %Y %H:%M:%S"),
                     updated_ts=time.time(),
-                    expiries=[{"key": k, "raw": data[k]["expiry"]} for k in order],
-                    data=data,
                 )
+                sahi_part["expiries"] = [{"key": k, "raw": data[k]["expiry"]} for k in order]
+                sahi_part["data"] = data
+                merge_payload()
 
         except Exception as exc:
             with lock:
@@ -967,7 +1096,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -983,6 +1112,9 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/raw":
             body = json.dumps(raw_sample, default=str, indent=2).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/rawdhan":
+            body = json.dumps(dhan_raw, default=str, indent=2).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/manifest.json":
             body = MANIFEST
@@ -1014,6 +1146,94 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def dhan_post(path, body):
+    import urllib.request
+    req = urllib.request.Request(
+        "https://api.dhan.co/v2" + path,
+        data=json.dumps(body).encode(),
+        headers={"access-token": DHAN_TOKEN, "client-id": DHAN_CLIENT_ID,
+                 "Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode())
+
+
+def _paise(v):
+    n = num_or_none(v)
+    return None if n is None else n * 100
+
+
+def dhan_leg(leg):
+    if not isinstance(leg, dict):
+        return None
+    iv = num_or_none(leg.get("implied_volatility"))
+    return {
+        "open_interest": leg.get("oi", leg.get("open_interest")) or 0,
+        "last_trade_price": _paise(leg.get("last_price")),
+        "volume_today": leg.get("volume"),
+        "prev_close_price": _paise(leg.get("previous_close_price")),
+        "prev_open_interest": leg.get("previous_oi"),
+        "top_bid_qty": leg.get("top_bid_quantity"),
+        "top_ask_qty": leg.get("top_ask_quantity"),
+        "implied_volatility": iv if iv else None,
+    }
+
+
+def dhan_to_chain(resp, expiry, rng):
+    d = resp.get("data") or {}
+    strikes = []
+    for k, v in (d.get("oc") or {}).items():
+        try:
+            strike = float(k)
+        except (TypeError, ValueError):
+            continue
+        strikes.append({"strike": strike * 100, "ce": dhan_leg((v or {}).get("ce")), "pe": dhan_leg((v or {}).get("pe"))})
+    return {"last_price": (num_or_none(d.get("last_price")) or 0) * 100, "expiry": expiry,
+            "strikes": strikes, "_range": rng}
+
+
+def dhan_loop():
+    exp_cache = {}
+    while True:
+        if not (DHAN_CLIENT_ID and DHAN_TOKEN):
+            return
+        try:
+            exps_out, data = [], {}
+            notes = []
+            for name, sid, rng in DHAN_INDICES:
+                try:
+                    cached = exp_cache.get(name)
+                    if not cached or time.time() - cached[0] > 600:
+                        lst = dhan_post("/optionchain/expirylist", {"UnderlyingScrip": sid, "UnderlyingSeg": "IDX_I"})
+                        exp_cache[name] = cached = (time.time(), list(lst.get("data") or []))
+                        time.sleep(3.1)
+                    for e in cached[1][:DHAN_EXPIRIES]:
+                        resp = dhan_post("/optionchain", {"UnderlyingScrip": sid, "UnderlyingSeg": "IDX_I", "Expiry": e})
+                        time.sleep(3.1)
+                        chain = dhan_to_chain(resp, e, rng)
+                        if not chain["strikes"]:
+                            notes.append(f"{name} {e}: no data ({str(resp)[:80]})")
+                            continue
+                        key = f"{name}|{e}"
+                        data[key] = process_chain(chain, key, time.time())
+                        exps_out.append({"key": key, "raw": e, "idx": name})
+                        dhan_raw[name] = {"expiry": e, "first_strike": chain["strikes"][0]}
+                except Exception as exc:
+                    notes.append(f"{name}: {type(exc).__name__}: {str(exc)[:100]}")
+                    exp_cache.pop(name, None)
+            with lock:
+                dhan_part["expiries"] = exps_out
+                dhan_part["data"] = data
+                dhan_part["note"] = " | ".join(notes)
+                merge_payload()
+        except Exception as exc:
+            with lock:
+                dhan_part["note"] = f"Dhan: {type(exc).__name__}: {str(exc)[:100]}"
+                merge_payload()
+        time.sleep(REFRESH_SECONDS)
+
+
 def keep_alive():
     """Ping our own public URL every 10 min so the free Render instance does not sleep."""
     import urllib.request
@@ -1036,6 +1256,8 @@ def main():
 
     threading.Thread(target=poll_loop, daemon=True).start()
     threading.Thread(target=keep_alive, daemon=True).start()
+    if DHAN_CLIENT_ID and DHAN_TOKEN:
+        threading.Thread(target=dhan_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print(f"NIFTY Quick OI dashboard listening on port {PORT}", flush=True)
     server.serve_forever()
