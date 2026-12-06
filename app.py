@@ -84,7 +84,7 @@ main{max-width:900px;margin:auto;padding:14px}
 .metric{background:#faf9fc;border:1px solid #eeeaf2;border-radius:12px;padding:12px}
 .green{color:#087b42}.red{color:#c52b2b}.purple{color:#50118c}
 .tg{cursor:pointer;user-select:none}
-.tg.shut .value,.tg.shut #pcrChg{display:none}
+.tg.shut .value,.tg.shut #pcrChg,.tg.shut #spotChg{display:none}
 .tg.shut .ar{font-size:0}.tg.shut .ar::after{content:"▶";font-size:11px}
 h2{font-size:18px;margin:4px 0 12px}
 .tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
@@ -160,7 +160,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   #topPanel .label{font-size:8.5px}
   #topPanel .metric{padding:6px 8px}
   #topPanel .top .value{font-size:15px}
-  #topPanel #pcrChg{font-size:8.5px!important;margin-top:1px!important}
+  #topPanel #spotChg,#topPanel #pcrChg{font-size:8.5px!important;margin-top:1px!important}
   #topPanel .tabs button{font-size:10.5px;padding:6px 12px}
 }
 </style>
@@ -173,7 +173,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <span id="expiry" style="display:none"></span><span id="atm" style="display:none"></span>
 <div class="tabs" id="expBar"></div>
 <div class="metrics" style="margin-top:10px">
-<div class="metric tg" id="m_spot" onclick="mTog('spot')"><div class="label">NIFTY 50 SPOT <span class="ar">▼</span></div><div class="value purple" id="spot">—</div></div>
+<div class="metric tg" id="m_spot" onclick="mTog('spot')"><div class="label">NIFTY 50 SPOT <span class="ar">▼</span></div><div class="value purple" id="spot">—</div><div class="label" id="spotChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric tg" id="m_pcr" onclick="mTog('pcr')"><div class="label">PCR (TOTAL OI) <span class="ar">▼</span></div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
@@ -363,6 +363,12 @@ function render(){
  setText('spot',fmt(cd.spot));
  setText('expiry',fmtExpiry(cd.expiry));
  setText('atm',fmt(cd.atm));
+ const sc=cd.spot_chg,se=document.getElementById('spotChg');
+ if(sc){
+  const sg2=sc.diff>0?'+':'';
+  se.className='label '+(sc.diff>0?'green':(sc.diff<0?'red':''));
+  se.textContent=sg2+sc.diff.toFixed(1)+(sc.pct==null?'':' ('+sg2+sc.pct.toFixed(2)+'%)');
+ }else{se.className='label';se.textContent='—';}
  setText('pcr',fmt(cd.pcr));
  const pc=cd.pcr_chg,pe_=document.getElementById('pcrChg');
  if(pc){
@@ -752,6 +758,16 @@ def process_chain(chain, key, now):
                 "diff": round(diff, 3),
                 "pct": (diff / pb["pcr"] * 100) if pb["pcr"] else None,
             }
+    spot_chg = None
+    if spot:
+        sb = st.get("spot_base")
+        if sb is not None and sb["date"] != today:
+            sb = st["spot_base"] = None
+        if sb is None and after_open:
+            sb = st["spot_base"] = {"date": today, "spot": spot}
+        if sb is not None:
+            sd = spot - sb["spot"]
+            spot_chg = {"diff": round(sd, 2), "pct": (sd / sb["spot"] * 100) if sb["spot"] else None}
     if pcr is not None:
         st["pcr"].append([int(now * 1000), pcr])
         st["pcr"][:] = st["pcr"][-TREND_POINTS:]
@@ -769,6 +785,7 @@ def process_chain(chain, key, now):
         "max_pain": max_pain(parsed),
         "chart": chart,
         "pcr_chg": pcr_chg,
+        "spot_chg": spot_chg,
         "trend": list(st["pcr"]),
     }
 
