@@ -142,7 +142,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="tabs" id="expBar"></div>
 <div class="metrics" style="margin-top:10px">
 <div class="metric"><div class="label">ATM STRIKE</div><div class="value purple" id="atm">—</div></div>
-<div class="metric"><div class="label">PCR (TOTAL OI)</div><div class="value purple" id="pcr">—</div></div>
+<div class="metric"><div class="label">PCR (TOTAL OI)</div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div></section>
@@ -316,6 +316,15 @@ function render(){
  setText('expiry',fmtExpiry(cd.expiry));
  setText('atm',fmt(cd.atm));
  setText('pcr',fmt(cd.pcr));
+ const pc=cd.pcr_chg,pe_=document.getElementById('pcrChg');
+ if(pc){
+  const sg=pc.diff>0?'+':'';
+  pe_.className='label '+(pc.diff>0?'red':(pc.diff<0?'green':''));
+  pe_.textContent=sg+pc.diff.toFixed(3)+(pc.pct==null?'':' ('+sg+pc.pct.toFixed(2)+'%)')+' · since '+pc.since;
+ }else{
+  pe_.className='label';
+  pe_.textContent='Since 09:15: —';
+ }
  setText('ce',fmt(cd.ce_total));
  setText('pe',fmt(cd.pe_total));
  const day=cd.day||{};
@@ -516,7 +525,7 @@ def max_pain(parsed):
 
 
 def process_chain(chain, key, now):
-    st = store.setdefault(key, {"history": [], "baseline": None, "pcr": []})
+    st = store.setdefault(key, {"history": [], "baseline": None, "pcr": [], "pcr_base": None})
     history = st["history"]
 
     raw_ltp = number(chain.get("last_price"))
@@ -636,6 +645,23 @@ def process_chain(chain, key, now):
                  for r in ordered[max(0, idx - 7): idx + 8]]
 
     pcr = round(pe_total / ce_total, 3) if ce_total else None
+
+    # --- PCR change since market open (first snapshot at/after 09:15 IST) ---
+    pcr_chg = None
+    if pcr is not None:
+        pb = st.get("pcr_base")
+        if pb is not None and pb["date"] != today:
+            pb = st["pcr_base"] = None
+        if pb is None and (now_ist.hour, now_ist.minute) >= (9, 15):
+            pb = st["pcr_base"] = {"date": today, "time": now_ist.strftime("%H:%M"), "pcr": pcr}
+        if pb is not None:
+            diff = pcr - pb["pcr"]
+            pcr_chg = {
+                "since": pb["time"],
+                "base": pb["pcr"],
+                "diff": round(diff, 3),
+                "pct": (diff / pb["pcr"] * 100) if pb["pcr"] else None,
+            }
     if pcr is not None:
         st["pcr"].append([int(now * 1000), pcr])
         st["pcr"][:] = st["pcr"][-TREND_POINTS:]
@@ -652,6 +678,7 @@ def process_chain(chain, key, now):
         "day": day,
         "max_pain": max_pain(parsed),
         "chart": chart,
+        "pcr_chg": pcr_chg,
         "trend": list(st["pcr"]),
     }
 
