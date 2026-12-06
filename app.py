@@ -108,6 +108,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 .dayp .sum{padding:8px 12px}
 .dayp .value{font-size:19px;margin-top:2px}
 .pctsm{font-size:11px;font-weight:400;color:#716b7b}
+.tl{font-size:11px;margin-top:4px;line-height:1.35}
 @media(min-width:650px){.metrics{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:480px){
   header{padding:10px 12px}
@@ -128,6 +129,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   .dayp .sum{padding:6px 8px}
   .dayp .value{font-size:15px}
   .pctsm{font-size:9px}
+  .tl{font-size:9.5px;margin-top:3px}
   button{padding:6px 13px;font-size:12px}
   .summary{gap:6px}
   .sum{padding:8px;border-radius:9px}
@@ -163,8 +165,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </div></section>
 <section class="panel dayp"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
-<div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div></div>
-<div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div></div>
+<div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div><div id="dayCeTop" class="red"></div></div>
+<div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div><div id="dayPeTop" class="green"></div></div>
 </div>
 </section>
 <section class="panel"><h2>Change in Open Interest</h2>
@@ -218,6 +220,8 @@ const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigi
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
 const pct=v=>v==null?'':'('+(v>0?'+':'')+Number(v).toFixed(2)+'%)';
 const tagHtml=r=>(r.tags||[]).map(t=>'<div class="tag '+(t.side==='R'?'red':'green')+'">'+t.grade+' '+(t.side==='R'?'Resistance':'Support')+'</div>').join('');
+const lk=v=>{const a=Math.abs(v);return (v>0?'+':'−')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':(a/1e5).toFixed(1)+'L');};
+const topLine=(arr,label)=>(arr&&arr.length)?'<div class="tl"><b>'+label+'</b> '+arr.map(x=>fmt(x.strike)+' '+lk(x.d)).join(' · ')+'</div>':'';
 const setText=(id,t)=>{document.getElementById(id).textContent=t;};
 const hhmm=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 function fmtExpiry(v){
@@ -353,6 +357,9 @@ function render(){
  setText('dayPe',signed(day.pe));
  setText('dayCePct',pct(day.ce_pct));
  setText('dayPePct',pct(day.pe_pct));
+ const tp=day.top||{};
+ document.getElementById('dayCeTop').innerHTML=topLine(tp.ce_add,'Added:')+topLine(tp.ce_red,'Reduced:');
+ document.getElementById('dayPeTop').innerHTML=topLine(tp.pe_add,'Added:')+topLine(tp.pe_red,'Reduced:');
  setText('maxPain',fmt(cd.max_pain));
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
@@ -597,6 +604,24 @@ def process_chain(chain, key, now):
             "ce_pct": ((ce_total - base["ce"]) / base["ce"] * 100) if base["ce"] else None,
             "pe_pct": ((pe_total - base["pe"]) / base["pe"] * 100) if base["pe"] else None,
         }
+
+    if day is not None:
+        ce_d, pe_d = [], []
+        bsn = base.get("snap") or {}
+        for r in parsed:
+            sk = str(int(r["strike"])) if float(r["strike"]).is_integer() else str(r["strike"])
+            b0 = bsn.get(sk)
+            if b0:
+                ce_d.append((r["strike"], r["ce_oi"] - b0["ce"]))
+                pe_d.append((r["strike"], r["pe_oi"] - b0["pe"]))
+
+        def best(lst, add):
+            items = [x for x in lst if (x[1] > 0 if add else x[1] < 0)]
+            items.sort(key=(lambda x: -x[1]) if add else (lambda x: x[1]))
+            return [{"strike": s, "d": d} for s, d in items[:3]]
+
+        day["top"] = {"ce_add": best(ce_d, True), "ce_red": best(ce_d, False),
+                      "pe_add": best(pe_d, True), "pe_red": best(pe_d, False)}
 
     history.append((now, snapshot))
     history[:] = history[-HISTORY_KEEP:]
