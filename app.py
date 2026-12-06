@@ -131,7 +131,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   .dayp .sum{padding:6px 8px}
   .dayp .value{font-size:15px}
   .pctsm{font-size:9px}
-  .nt th,.nt td{font-size:12px;padding:6px 2px;letter-spacing:0}
+  .nt th,.nt td{font-size:10.5px;padding:3px 2px;letter-spacing:0;line-height:1.2}
+  .nt th{font-size:9px}
   .tl{font-size:9.5px;margin-top:3px}
   button{padding:6px 13px;font-size:12px}
   .summary{gap:6px}
@@ -172,8 +173,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div><div id="dayPeTop" class="green"></div></div>
 </div>
 </section>
-<section class="panel dayp"><h2>Strike-wise OI Change <span class="status">(today · 2 below, ATM, 2 above)</span></h2>
-<div class="tablewrap"><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
+<section class="panel dayp"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(today · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
+<div class="tablewrap" id="swB"><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
 </section>
 <section class="panel"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
@@ -220,6 +221,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
 </main>
 <script>
+function swTog(){var b=document.getElementById('swB'),a=document.getElementById('swA'),h=b.style.display==='none';b.style.display=h?'':'none';a.textContent=h?'▼':'▶';try{localStorage.setItem('swOpen',h?'1':'0')}catch(e){}}
+try{if(localStorage.getItem('swOpen')==='0'){document.addEventListener('DOMContentLoaded',swTog)}}catch(e){}
+
 let tf=2,latest=null,sel=null,lastAlert=0;
 try{sel=localStorage.getItem('exp');}catch(e){}
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
