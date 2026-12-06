@@ -101,6 +101,13 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 #alertBox{display:none;background:#fff3cd;border:1px solid #f0c36d;color:#664d03;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700}
 .alertrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .alertrow input{width:70px;padding:7px;border:1px solid #d8d1e1;border-radius:8px;font-size:14px}
+.tf{flex-wrap:nowrap;gap:5px}
+.tf button{flex:1 1 0;min-width:0;padding:8px 0;font-size:13px;white-space:nowrap;text-align:center}
+.dayp h2{margin:2px 0 8px}
+.dayp h2 .status{font-weight:400;font-size:11px}
+.dayp .sum{padding:8px 12px}
+.dayp .value{font-size:19px;margin-top:2px}
+.pctsm{font-size:11px;font-weight:400;color:#716b7b}
 @media(min-width:650px){.metrics{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:480px){
   header{padding:10px 12px}
@@ -115,6 +122,12 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   .label{font-size:9px;line-height:1.2}
   .value{font-size:17px;margin-top:3px}
   .tabs{gap:6px;margin:6px 0}
+  .tf{gap:3px}
+  .tf button{padding:7px 0;font-size:11px}
+  .dayp h2 .status{font-size:9px}
+  .dayp .sum{padding:6px 8px}
+  .dayp .value{font-size:15px}
+  .pctsm{font-size:9px}
   button{padding:6px 13px;font-size:12px}
   .summary{gap:6px}
   .sum{padding:8px;border-radius:9px}
@@ -148,23 +161,21 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="metric"><div class="label">TOTAL CALL OI</div><div class="value red" id="ce">—</div></div>
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div></section>
-<section class="panel"><h2>Today's OI Change</h2>
+<section class="panel dayp"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
-<div class="sum"><div class="label red">TOTAL CALL OI ADDED / REDUCED</div><div class="value red" id="dayCe">—</div><div class="label" id="dayCePct"></div></div>
-<div class="sum"><div class="label green">TOTAL PUT OI ADDED / REDUCED</div><div class="value green" id="dayPe">—</div><div class="label" id="dayPePct"></div></div>
+<div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div></div>
+<div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div></div>
 </div>
-<div class="status" id="daySince" style="margin-top:8px"></div>
-<div class="status">+ means OI added, − means OI reduced (all strikes, selected expiry).</div>
 </section>
 <section class="panel"><h2>Change in Open Interest</h2>
-<div class="tabs">
-<button data-t="2" class="active" onclick="choose(2)">2 Min</button>
-<button data-t="3" onclick="choose(3)">3 Min</button>
-<button data-t="5" onclick="choose(5)">5 Min</button>
-<button data-t="15" onclick="choose(15)">15 Min</button>
-<button data-t="30" onclick="choose(30)">30 Min</button>
-<button data-t="60" onclick="choose(60)">1 Hr</button>
-<button data-t="120" onclick="choose(120)">2 Hr</button>
+<div class="tabs tf">
+<button data-t="2" class="active" onclick="choose(2)">2m</button>
+<button data-t="3" onclick="choose(3)">3m</button>
+<button data-t="5" onclick="choose(5)">5m</button>
+<button data-t="15" onclick="choose(15)">15m</button>
+<button data-t="30" onclick="choose(30)">30m</button>
+<button data-t="60" onclick="choose(60)">1h</button>
+<button data-t="120" onclick="choose(120)">2h</button>
 <button data-t="day" onclick="choose('day')">Day</button>
 </div>
 <div class="summary">
@@ -342,7 +353,6 @@ function render(){
  setText('dayPe',signed(day.pe));
  setText('dayCePct',pct(day.ce_pct));
  setText('dayPePct',pct(day.pe_pct));
- setText('daySince','');
  setText('maxPain',fmt(cd.max_pain));
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
