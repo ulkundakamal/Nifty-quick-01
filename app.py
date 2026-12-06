@@ -257,6 +257,10 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="barChart"></div>
 <div class="status"><span class="red">■ Call OI</span> &nbsp; <span class="green">■ Put OI</span></div>
 </section>
+<section class="panel"><h2>Live Candles <span class="status">(spot · built while server is running)</span></h2>
+<div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button></div>
+<div id="candleChart"></div>
+</section>
 <section class="panel"><h2>PCR Trend</h2>
 <div id="pcrChart"></div>
 </section>
@@ -393,6 +397,33 @@ function lineChart(pts){
   '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(pts[0][0])+'</text>'+
   '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(pts[pts.length-1][0])+'</text>'+
   '</svg>';
+}
+let lastCandles=[],cM=5;
+function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));renderCandles();}
+function renderCandles(){
+ const el=document.getElementById('candleChart');if(!el)return;
+ const step=cM*60000,out=[];
+ lastCandles.forEach(c=>{const t=Math.floor(c[0]/step)*step,l=out[out.length-1];
+  if(l&&l[0]===t){l[2]=Math.max(l[2],c[2]);l[3]=Math.min(l[3],c[3]);l[4]=c[4];}else out.push([t,c[1],c[2],c[3],c[4]]);});
+ const cs=out.slice(-40);
+ if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';return;}
+ const W=340,H=170,pl=40,pr=6,pt=8,pb=20;
+ let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
+ if(hi-lo<1){hi+=0.5;lo-=0.5;}
+ const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+ const bw=(W-pl-pr)/cs.length,w=Math.max(2,bw*0.6);
+ let g='';
+ cs.forEach((c,i)=>{const x=pl+bw*i+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b';
+  const yo=y(c[1]),yc=y(c[4]);
+  g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+y(c[2]).toFixed(1)+'" y2="'+y(c[3]).toFixed(1)+'" stroke="'+col+'"/>'+
+     '<rect x="'+(x-w/2).toFixed(1)+'" y="'+Math.min(yo,yc).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(1,Math.abs(yo-yc)).toFixed(1)+'" fill="'+col+'"/>';});
+ const last=cs[cs.length-1];
+ el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%">'+g+
+  '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(1)+'</text>'+
+  '<text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(1)+'</text>'+
+  '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(cs[0][0])+'</text>'+
+  '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
+  '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+'</div>';
 }
 let puT='prev';
 function pkey(){return puT==='day'?'day':(puT+'m');}
@@ -603,6 +634,7 @@ function render(){
  renderPrice(cd);
  document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm)+'<div style="margin-top:6px">'+barTip(cd.chart||[])+'</div>';
  document.getElementById('pcrChart').innerHTML=lineChart(cd.trend);
+ lastCandles=cd.candles||[];renderCandles();
  checkAlert(cd);
 }
 async function load(){
@@ -1010,6 +1042,16 @@ def process_chain(chain, key, now):
                 "diff": round(diff, 3),
                 "pct": (diff / pb["pcr"] * 100) if pb["pcr"] else None,
             }
+    if spot:
+        c1 = st.setdefault("c1", [])
+        tm = int(now // 60) * 60000
+        if c1 and c1[-1][0] == tm:
+            c1[-1][2] = max(c1[-1][2], spot)
+            c1[-1][3] = min(c1[-1][3], spot)
+            c1[-1][4] = spot
+        else:
+            c1.append([tm, spot, spot, spot, spot])
+            del c1[:-800]
     spot_chg = None
     if spot:
         sb = st.get("spot_base")
@@ -1040,6 +1082,7 @@ def process_chain(chain, key, now):
         "pcr_chg": pcr_chg,
         "spot_chg": spot_chg,
         "trend": list(st["pcr"]),
+        "candles": list(st.get("c1", [])),
     }
 
 
@@ -1276,3 +1319,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
