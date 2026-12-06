@@ -320,10 +320,10 @@ function render(){
  if(pc){
   const sg=pc.diff>0?'+':'';
   pe_.className='label '+(pc.diff>0?'red':(pc.diff<0?'green':''));
-  pe_.textContent=sg+pc.diff.toFixed(3)+(pc.pct==null?'':' ('+sg+pc.pct.toFixed(2)+'%)')+' · since '+pc.since;
+  pe_.textContent=sg+pc.diff.toFixed(3)+(pc.pct==null?'':' ('+sg+pc.pct.toFixed(2)+'%)')+(pc.late?' · from '+pc.since+'*':'');
  }else{
   pe_.className='label';
-  pe_.textContent='Since 09:15: —';
+  pe_.textContent='—';
  }
  setText('ce',fmt(cd.ce_total));
  setText('pe',fmt(cd.pe_total));
@@ -332,7 +332,7 @@ function render(){
  setText('dayPe',signed(day.pe));
  setText('dayCePct',pct(day.ce_pct));
  setText('dayPePct',pct(day.pe_pct));
- setText('daySince',day.since?('Counted since '+day.since+' IST · '+(day.date||'')):'');
+ setText('daySince',day.late?('* App started after 09:15, so counted from '+day.since+' IST (not from market open).'):'');
  setText('maxPain',fmt(cd.max_pain));
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
@@ -557,18 +557,25 @@ def process_chain(chain, key, now):
     # --- Day baseline: first snapshot of the IST day for this expiry ---
     now_ist = datetime.now(IST)
     today = now_ist.strftime("%Y-%m-%d")
+    minutes_now = now_ist.hour * 60 + now_ist.minute
+    after_open = minutes_now >= 9 * 60 + 15
+    late = (minutes_now - (9 * 60 + 15)) > 2   # service started noticeably after 09:15
     base = st["baseline"]
-    if base is None or base["date"] != today:
+    if base is not None and base["date"] != today:
+        base = st["baseline"] = None
+    if base is None and after_open:
         base = st["baseline"] = {"date": today, "time": now_ist.strftime("%H:%M"),
-                                 "ce": ce_total, "pe": pe_total}
-    day = {
-        "since": base["time"],
-        "date": base["date"],
-        "ce": ce_total - base["ce"],
-        "pe": pe_total - base["pe"],
-        "ce_pct": ((ce_total - base["ce"]) / base["ce"] * 100) if base["ce"] else None,
-        "pe_pct": ((pe_total - base["pe"]) / base["pe"] * 100) if base["pe"] else None,
-    }
+                                 "ce": ce_total, "pe": pe_total, "late": late}
+    day = None
+    if base is not None:
+        day = {
+            "since": base["time"],
+            "late": base["late"],
+            "ce": ce_total - base["ce"],
+            "pe": pe_total - base["pe"],
+            "ce_pct": ((ce_total - base["ce"]) / base["ce"] * 100) if base["ce"] else None,
+            "pe_pct": ((pe_total - base["pe"]) / base["pe"] * 100) if base["pe"] else None,
+        }
 
     history.append((now, snapshot))
     history[:] = history[-800:]
@@ -652,12 +659,13 @@ def process_chain(chain, key, now):
         pb = st.get("pcr_base")
         if pb is not None and pb["date"] != today:
             pb = st["pcr_base"] = None
-        if pb is None and (now_ist.hour, now_ist.minute) >= (9, 15):
-            pb = st["pcr_base"] = {"date": today, "time": now_ist.strftime("%H:%M"), "pcr": pcr}
+        if pb is None and after_open:
+            pb = st["pcr_base"] = {"date": today, "time": now_ist.strftime("%H:%M"), "pcr": pcr, "late": late}
         if pb is not None:
             diff = pcr - pb["pcr"]
             pcr_chg = {
                 "since": pb["time"],
+                "late": pb["late"],
                 "base": pb["pcr"],
                 "diff": round(diff, 3),
                 "pct": (diff / pb["pcr"] * 100) if pb["pcr"] else None,
@@ -792,6 +800,20 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def keep_alive():
+    """Ping our own public URL every 10 min so the free Render instance does not sleep."""
+    import urllib.request
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if not url:
+        return
+    while True:
+        time.sleep(600)
+        try:
+            urllib.request.urlopen(url + "/health", timeout=20).read()
+        except Exception:
+            pass
+
+
 def main():
     required = ("SAHI_KEY_ID", "SAHI_SECRET")
     missing = [name for name in required if not os.environ.get(name, "").strip()]
@@ -799,6 +821,7 @@ def main():
         raise SystemExit("Missing environment variables: " + ", ".join(missing))
 
     threading.Thread(target=poll_loop, daemon=True).start()
+    threading.Thread(target=keep_alive, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print(f"NIFTY Quick OI dashboard listening on port {PORT}", flush=True)
     server.serve_forever()
