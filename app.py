@@ -153,6 +153,10 @@ th:nth-child(3),td:nth-child(3){text-align:center}
   .pt th,.pt td{width:auto!important;text-align:right}
   .status{font-size:10px}
 }
+#pTod{background:#efeafb;border-color:#d9d0f0}
+#pSw{background:#e7f4ec;border-color:#c9e4d3}
+#pChg{background:#e8f1fb;border-color:#cddff2}
+#pTod .sum,#pSw .sum,#pChg .sum{background:#ffffffaa}
 #topPanel{background:#f3e9d4;border-color:#d9c9a8}
 #topPanel .metric{background:#faf3e3;border-color:#e2d3b3}
 #topPanel .tabs button:not(.active){background:#faf3e3;border-color:#d4c29c}
@@ -186,16 +190,16 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </div>
 <div id="lvlLine" style="margin-top:8px;font-size:11px;line-height:1.5;display:flex;justify-content:space-between;gap:8px"></div>
 </section>
-<section class="panel dayp"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
+<section class="panel dayp" id="pTod"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
 <div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div><div id="dayCeTop" class="red"></div></div>
 <div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div><div id="dayPeTop" class="green"></div></div>
 </div>
 </section>
-<section class="panel dayp"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(today · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
+<section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(today · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
 <div class="tablewrap" id="swB"><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
 </section>
-<section class="panel"><h2>Change in Open Interest</h2>
+<section class="panel" id="pChg"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
 <button data-t="2" class="active" onclick="choose(2)">2m</button>
 <button data-t="3" onclick="choose(3)">3m</button>
