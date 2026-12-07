@@ -248,7 +248,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
 </section>
 <section class="panel"><h2>Price · Volume · Build-up <span class="status" id="puLab">(vs previous close)</span></h2>
-<div class="tabs pu" id="puTabs"><button data-p="prev">Prev</button><button data-p="2">2m</button><button data-p="5">5m</button><button data-p="15">15m</button><button data-p="30">30m</button><button data-p="60">1h</button><button data-p="120">2h</button><button data-p="day">Day</button></div>
+<div class="tabs pu" id="puTabs"><button data-p="2">2m</button><button data-p="5">5m</button><button data-p="15">15m</button><button data-p="30">30m</button><button data-p="60">1h</button><button data-p="120">2h</button><button data-p="day">Day</button></div>
 <div id="priceMsg" class="status"></div>
 <div class="status" style="margin-bottom:4px">Long Build-up = price↑ OI↑ · Short Build-up = price↓ OI↑ · Short Covering = price↑ OI↓ · Long Unwinding = price↓ OI↓. Indicative only.</div>
 <div class="tablewrap"><table class="pt"><thead id="priceHead"></thead><tbody id="priceBody"></tbody></table></div>
@@ -426,7 +426,7 @@ function renderCandles(){
   '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
   '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+'</div>';
 }
-let puT='prev';
+let puT='2';
 function pkey(){return puT==='day'?'day':(puT+'m');}
 function legMetrics(r,s){
  const l=r[s+'_ltp'];
@@ -1352,3 +1352,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
