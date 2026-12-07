@@ -399,6 +399,20 @@ function lineChart(pts){
   '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(pts[pts.length-1][0])+'</text>'+
   '</svg>';
 }
+let liveSpot=null;
+function applyLive(){
+ if(!liveSpot)return;
+ setText('spot',fmt(liveSpot.spot));
+ const d=liveSpot.diff,se=document.getElementById('spotChg'),sp=document.getElementById('spot');
+ sp.className='value '+(d>0?'green':(d<0?'red':'purple'));
+ if(d!=null){const sg=d>0?'+':'';se.className='label '+(d>0?'green':(d<0?'red':''));se.textContent=sg+d.toFixed(1)+(liveSpot.pct==null?'':' ('+sg+liveSpot.pct.toFixed(2)+'%)');}
+}
+async function fastSpot(){
+ try{const r=await fetch('/spot',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  if(!j.spot||Date.now()/1000-j.ts>15){liveSpot=null;return;}
+  liveSpot={spot:j.spot,diff:j.diff,pct:j.pct,t:Date.now()};applyLive();}catch(e){}
+}
+setInterval(fastSpot,1500);
 let lastCandles=[],cM=5;
 function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));renderCandles();}
 function renderCandles(){
@@ -642,6 +656,7 @@ function render(){
  document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm)+'<div style="margin-top:6px">'+barTip(cd.chart||[])+'</div>';
  document.getElementById('pcrChart').innerHTML=lineChart(cd.trend);
  lastCandles=cd.candles||[];renderCandles();
+ if(liveSpot&&Date.now()-liveSpot.t<6000)applyLive();
  checkAlert(cd);
 }
 async function load(){
@@ -1161,7 +1176,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1177,6 +1192,12 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/raw":
             body = json.dumps(raw_sample, default=str, indent=2).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/spot":
+            body = json.dumps({k: spot_live[k] for k in ("spot", "diff", "pct", "ts", "err")}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/rawltp":
+            body = json.dumps(spot_live, default=str, indent=2).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/methods":
             info = {}
@@ -1335,6 +1356,93 @@ def keep_alive():
             pass
 
 
+FAST_SPOT_SECONDS = float(os.environ.get("FAST_SPOT_SECONDS", "1.5"))
+FAST_ALWAYS = os.environ.get("FAST_SPOT_ALWAYS", "").strip() == "1"
+spot_live = {"spot": None, "diff": None, "pct": None, "ts": 0, "err": "", "raw": None}
+
+
+def _find_num(o):
+    keys = ("last_trade_price", "ltp", "last_price", "lastPrice", "price")
+    if isinstance(o, dict):
+        for k in keys:
+            v = o.get(k)
+            try:
+                if v is not None and not isinstance(v, bool):
+                    return float(v)
+            except (TypeError, ValueError):
+                pass
+        for v in o.values():
+            r = _find_num(v)
+            if r is not None:
+                return r
+    elif isinstance(o, (list, tuple)):
+        for v in o:
+            r = _find_num(v)
+            if r is not None:
+                return r
+    return None
+
+
+def _market_hours():
+    n = datetime.now(IST)
+    m = n.hour * 60 + n.minute
+    return n.weekday() < 5 and 9 * 60 <= m <= 15 * 60 + 35
+
+
+def _chain_spot_and_base():
+    cs = base = None
+    try:
+        for cd in (sahi_part.get("data") or {}).values():
+            if cd.get("spot"):
+                cs = cd["spot"]
+                break
+        for k, st in list(store.items()):
+            if "|" not in k and st.get("spot_base"):
+                base = st["spot_base"]["spot"]
+                break
+    except Exception:
+        pass
+    return cs, base
+
+
+def fast_spot_loop():
+    while True:
+        t0 = time.time()
+        try:
+            if not (FAST_ALWAYS or _market_hours()) or api is None:
+                time.sleep(3)
+                continue
+            r = api.get_ltp(UNDERLYING_ID)
+            spot_live["raw"] = r
+            v = _find_num(r)
+            if v:
+                cs, base = _chain_spot_and_base()
+                if cs and abs(v / 100 - cs) < abs(v - cs):
+                    v = v / 100
+                elif not cs and v > 200000:
+                    v = v / 100
+                spot_live["spot"] = round(v, 2)
+                spot_live["ts"] = time.time()
+                spot_live["err"] = ""
+                if base:
+                    d = v - base
+                    spot_live["diff"] = round(d, 2)
+                    spot_live["pct"] = d / base * 100
+                tm = int(time.time() // 60) * 60000
+                for k, st in list(store.items()):
+                    if "|" in k:
+                        continue
+                    c1 = st.get("c1")
+                    if c1 and c1[-1][0] == tm:
+                        c1[-1][2] = max(c1[-1][2], v)
+                        c1[-1][3] = min(c1[-1][3], v)
+                        c1[-1][4] = v
+        except Exception as exc:
+            spot_live["err"] = f"{type(exc).__name__}: {exc}"
+            time.sleep(3)
+        time.sleep(max(0.3, FAST_SPOT_SECONDS - (time.time() - t0)))
+
+
 def main():
     required = ("SAHI_KEY_ID", "SAHI_SECRET")
     missing = [name for name in required if not os.environ.get(name, "").strip()]
@@ -1343,6 +1451,7 @@ def main():
 
     threading.Thread(target=poll_loop, daemon=True).start()
     threading.Thread(target=keep_alive, daemon=True).start()
+    threading.Thread(target=fast_spot_loop, daemon=True).start()
     if DHAN_CLIENT_ID and DHAN_TOKEN:
         threading.Thread(target=dhan_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
