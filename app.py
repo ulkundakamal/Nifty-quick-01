@@ -593,6 +593,7 @@ function render(){
  const eb=document.getElementById('expBtn');
  if(eb)eb.onclick=()=>openExp(list);
  setText('spot',fmt(cd.spot));
+ {const _s=cd.spot_chg;document.getElementById('spot').className='value '+(_s&&_s.diff>0?'green':(_s&&_s.diff<0?'red':'purple'));}
  setText('expiry',fmtExpiry(cd.expiry));
  setText('atm',fmt(cd.atm));
  const sc=cd.spot_chg,se=document.getElementById('spotChg');
@@ -602,6 +603,7 @@ function render(){
   se.textContent=sg2+sc.diff.toFixed(1)+(sc.pct==null?'':' ('+sg2+sc.pct.toFixed(2)+'%)');
  }else{se.className='label';se.textContent='—';}
  setText('pcr',fmt(cd.pcr));
+ {const _p=cd.pcr==null?null:Math.round(cd.pcr*100)/100;document.getElementById('pcr').className='value '+(_p==null||_p===0.8?'purple':(_p>0.8?'green':'red'));}
  const pc=cd.pcr_chg,pe_=document.getElementById('pcrChg');
  if(pc){
   const sg=pc.diff>0?'+':'';
@@ -1062,8 +1064,12 @@ def process_chain(chain, key, now):
         sb = st.get("spot_base")
         if sb is not None and sb["date"] != today:
             sb = st["spot_base"] = None
+        ls = st.get("last_spot")
+        if sb is None and ls and ls["date"] != today:
+            sb = st["spot_base"] = {"date": today, "spot": ls["spot"], "prev_close": True}
         if sb is None and after_open:
             sb = st["spot_base"] = {"date": today, "spot": spot}
+        st["last_spot"] = {"date": today, "spot": spot}
         if sb is not None:
             sd = spot - sb["spot"]
             spot_chg = {"diff": round(sd, 2), "pct": (sd / sb["spot"] * 100) if sb["spot"] else None}
