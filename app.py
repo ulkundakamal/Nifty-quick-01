@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 from sahiapi import SahiAPI
 
 UNDERLYING_ID = 10854
-REFRESH_SECONDS = 30
+REFRESH_SECONDS = int(os.environ.get("REFRESH_SECONDS", "10"))
 EXTRA_EXPIRIES = 6      # how many extra (later) expiries to try to load besides the nearest
 DHAN_CLIENT_ID = os.environ.get("DHAN_CLIENT_ID", "").strip()
 DHAN_TOKEN = os.environ.get("DHAN_ACCESS_TOKEN", "").strip()
@@ -198,7 +198,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </style>
 </head>
 <body>
-<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · SAHI Market Data · Refresh every 30 seconds</div></header>
+<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div></header>
 <main>
 <div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
 <div id="alertBox"></div>
@@ -1150,7 +1150,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1166,6 +1166,28 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/raw":
             body = json.dumps(raw_sample, default=str, indent=2).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/methods":
+            info = {}
+            try:
+                a_ = api
+                info["type"] = type(a_).__name__
+                info["methods"] = {}
+                for n in dir(a_):
+                    if n.startswith("_"):
+                        continue
+                    try:
+                        o = getattr(a_, n)
+                        if callable(o):
+                            try:
+                                info["methods"][n] = str(inspect.signature(o))
+                            except Exception:
+                                info["methods"][n] = "?"
+                    except Exception:
+                        pass
+            except Exception as exc:
+                info["error"] = str(exc)
+            body = json.dumps(info, default=str, indent=2).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/rawdhan":
             body = json.dumps(dhan_raw, default=str, indent=2).encode()
@@ -1319,4 +1341,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
