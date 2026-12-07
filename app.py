@@ -315,6 +315,7 @@ function fmtExpiry(v){
  if(isNaN(dt.getTime()))return String(v);
  return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
 }
+const ccl=v=>(v==null||v===0)?'':(v>0?'red':'green'),pcl=v=>(v==null||v===0)?'':(v>0?'green':'red');
 function tk(){return tf==='day'?'day':tf+'m';}
 function choose(t){
  tf=t;
@@ -625,15 +626,15 @@ function render(){
  document.getElementById('dayCeTop').innerHTML=topLine(tp.ce_add,'Added:','red')+topLine(tp.ce_red,'Reduced:','green');
  document.getElementById('dayPeTop').innerHTML=topLine(tp.pe_add,'Added:','green')+topLine(tp.pe_red,'Reduced:','red');
  setText('maxPain',fmt(cd.max_pain));
- const cc=v=>(v==null||v===0)?'':(v>0?'red':'green');
+ const cc=v=>(v==null||v===0)?'':(v>0?'red':'green');const pcc=v=>(v==null||v===0)?'':(v>0?'green':'red');
  const rr=cd.rows||[],ai=rr.findIndex(r=>r.is_atm);
  const sl=ai<0?[]:rr.slice(Math.max(0,ai-2),ai+3);
- document.getElementById('nearBody').innerHTML=sl.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'"><td class="'+cc(r.ce_day)+'">'+signed(r.ce_day)+'</td><td>'+fmt(r.strike)+'</td><td class="'+cc(r.pe_day)+'">'+signed(r.pe_day)+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>';
+ document.getElementById('nearBody').innerHTML=sl.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'"><td class="'+cc(r.ce_day)+'">'+signed(r.ce_day)+'</td><td>'+fmt(r.strike)+'</td><td class="'+pcc(r.pe_day)+'">'+signed(r.pe_day)+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>';
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
  document.getElementById('rows').innerHTML=(cd.rows||[]).map(r=>
- '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="red">'+signed(r['ce_'+tk()])+'</td><td>'+fmt(r.strike)+tagHtml(r)+'</td><td class="green">'+signed(r['pe_'+tk()])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
+ '<tr class="'+(r.is_atm?'atm':'')+'"><td class="red">'+fmt(r.ce_oi)+'</td><td class="'+ccl(r['ce_'+tk()])+'">'+signed(r['ce_'+tk()])+'</td><td>'+fmt(r.strike)+tagHtml(r)+'</td><td class="'+pcl(r['pe_'+tk()])+'">'+signed(r['pe_'+tk()])+'</td><td class="green">'+fmt(r.pe_oi)+'</td></tr>'
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
  renderPrice(cd);
  document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm)+'<div style="margin-top:6px">'+barTip(cd.chart||[])+'</div>';
