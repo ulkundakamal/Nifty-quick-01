@@ -1201,9 +1201,15 @@ def process_chain(chain, key, now):
 
 def poll_loop():
     global api
+    mint_after = 0.0          # never ask SAHI for a new login token more often than this allows
     while True:
+        wait = REFRESH_SECONDS
         try:
             if api is None:
+                if time.time() < mint_after:
+                    time.sleep(min(30, max(1, mint_after - time.time())))
+                    continue
+                mint_after = time.time() + 600
                 api = make_api()
 
             chains = fetch_chains(api)
@@ -1241,10 +1247,24 @@ def poll_loop():
         except Exception as exc:
             with lock:
                 payload.update(connected=False, error=f"{type(exc).__name__}: {exc}")
-            # Re-create the client on the next cycle after an API/authentication error.
-            api = None
+            wait = REFRESH_SECONDS
+            low = f"{type(exc).__name__} {exc}".lower()
+            if "mintlimit" in low:
+                # SAHI token quota is used up for today: stop asking until it resets (06:00 IST)
+                n_ = datetime.now(IST)
+                nxt = n_.replace(hour=6, minute=2, second=0, microsecond=0)
+                if nxt <= n_:
+                    nxt += timedelta(days=1)
+                mint_after = time.time() + (nxt - n_).total_seconds()
+                api = None
+                wait = 30
+            elif "429" in low or "ratelimit" in low:
+                wait = 60                     # slow down, keep the same login
+            elif any(w_ in low for w_ in ("401", "403", "unauthor", "expired", "token", "auth")):
+                api = None                    # login problem: log in again (at most once per 10 min)
+            # any other error (timeout, network): keep the same login and just try again
 
-        time.sleep(REFRESH_SECONDS)
+        time.sleep(wait)
 
 
 class Handler(BaseHTTPRequestHandler):
