@@ -224,8 +224,8 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="sum"><div class="label green">PUT OI ADDED / REDUCED</div><div class="value green"><span id="dayPe">—</span> <span class="pctsm" id="dayPePct"></span></div><div id="dayPeTop" class="green"></div></div>
 </div>
 </section>
-<section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(today · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
-<div class="tablewrap" id="swB"><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
+<section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(<span id="swW">today</span> · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
+<div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="day" class="active">Day</button><button data-w="2">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button></div><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
 </section>
 <section class="panel" id="pChg"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
@@ -298,6 +298,8 @@ const expList=()=>((latest&&latest.expiries)||[]).filter(e=>(e.idx||'NIFTY')===i
 function pickIdx(n){idx=n;sel=null;barSel=null;render();}
 try{sel=localStorage.getItem('exp');}catch(e){}
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
+const st=(d,l)=>(d==null||l==null)?'':'<div style="font-size:10px;color:var(--text-secondary);font-weight:400">before '+signed(d-l)+' \u00b7 last 5m '+signed(l)+'</div>';
+const arw=v=>v>0?'\u25B2 ':(v<0?'\u25BC ':'');
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
 const pct=v=>v==null?'':'('+(v>0?'+':'')+Number(v).toFixed(2)+'%)';
 const tagHtml=r=>(r.tags||[]).map(t=>'<div class="tag '+(t.side==='R'?'red':'green')+'">'+t.grade+' '+(t.side==='R'?'Resistance':'Support')+'</div>').join('');
@@ -414,6 +416,9 @@ async function fastSpot(){
   liveSpot={spot:j.spot,diff:j.diff,pct:j.pct,t:Date.now()};applyLive();}catch(e){}
 }
 setInterval(fastSpot,1500);
+let swT='day';
+function setupSw(){document.querySelectorAll('#swTabs button').forEach(function(b){b.onclick=function(){swT=b.getAttribute('data-w');document.querySelectorAll('#swTabs button').forEach(function(x){x.className=(x===b)?'active':'';});if(latest)render();};});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupSw);else setupSw();
 let lastCandles=[],cM=5;
 function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));renderCandles();}
 function renderCandles(){
@@ -646,7 +651,8 @@ function render(){
  const cc=v=>(v==null||v===0)?'':(v>0?'red':'green');const pcc=v=>(v==null||v===0)?'':(v>0?'green':'red');
  const rr=cd.rows||[],ai=rr.findIndex(r=>r.is_atm);
  const sl=ai<0?[]:rr.slice(Math.max(0,ai-2),ai+3);
- document.getElementById('nearBody').innerHTML=sl.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'"><td class="'+cc(r.ce_day)+'">'+signed(r.ce_day)+'</td><td>'+fmt(r.strike)+'</td><td class="'+pcc(r.pe_day)+'">'+signed(r.pe_day)+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>';
+ const sk=swT==='day'?'day':swT+'m';document.getElementById('swW').textContent=swT==='day'?'today':'last '+(swT==='60'?'1h':(swT==='120'?'2h':swT+' min'));
+ document.getElementById('nearBody').innerHTML=sl.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'"><td class="'+cc(r['ce_'+sk])+'">'+bn(r['ce_'+sk],r.ce_oi)+arw(r['ce_'+sk])+signed(r['ce_'+sk])+'</td><td>'+fmt(r.strike)+'</td><td class="'+pcc(r['pe_'+sk])+'">'+bn(r['pe_'+sk],r.pe_oi)+arw(r['pe_'+sk])+signed(r['pe_'+sk])+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>';
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
