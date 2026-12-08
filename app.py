@@ -105,6 +105,13 @@ main{max-width:900px;margin:auto;padding:14px}
 .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .metric{background:#faf9fc;border:1px solid #eeeaf2;border-radius:12px;padding:12px}
 .cl>*:not(h2){display:none!important}
+.sgr{display:grid;grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);gap:6px;align-items:center;margin:0 0 6px}
+.sga{background:#e4dcf6;border-radius:12px;padding:5px 0}.sga .sgcard:first-child{margin-left:5px}.sga .sgcard:last-child{margin-right:5px}
+.sgcard{background:#fff;border-radius:10px;padding:7px 3px;text-align:center}
+.sgup{font-size:11px;color:var(--text-secondary)}.sgnet{font-size:15px;font-weight:500;margin-top:1px}
+.sgs{text-align:center;font-weight:500}.sgs small{display:block;font-size:9.5px;color:#50118c;font-weight:400}
+.sgh{margin-bottom:6px;font-size:11px;font-weight:500;text-align:center}.sgh span{border-radius:8px;padding:4px 0}
+.sgh .a{background:#fbe7e7;color:#c52b2b}.sgh .b{background:#dff1e5;color:#087b42}.sgh .m{color:var(--text-secondary)}
 .green{color:#087b42}.red{color:#c52b2b}.purple{color:#50118c}
 .tg{cursor:pointer;user-select:none}
 .tg.shut .value,.tg.shut #pcrChg,.tg.shut #spotChg{display:none}
@@ -225,7 +232,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </div>
 </section>
 <section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(<span id="swW">today</span> · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
-<div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="day" class="active">Day</button><button data-w="2">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button></div><table class="nt"><thead><tr><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th></tr></thead><tbody id="nearBody"><tr><td colspan="3">—</td></tr></tbody></table></div>
+<div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="2" class="active">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button><button data-w="day">Day</button></div><div id="nearGrid"><div class="status">—</div></div></div>
 </section>
 <section class="panel" id="pChg"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
@@ -298,11 +305,16 @@ const expList=()=>((latest&&latest.expiries)||[]).filter(e=>(e.idx||'NIFTY')===i
 function pickIdx(n){idx=n;sel=null;barSel=null;render();}
 try{sel=localStorage.getItem('exp');}catch(e){}
 const fmt=v=>v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
-const st=(d,l)=>(d==null||l==null)?'':'<div style="font-size:10px;color:var(--text-secondary);font-weight:400">before '+signed(d-l)+' \u00b7 last 5m '+signed(l)+'</div>';
+const sh=v=>{const a=Math.abs(v);return a>=1e7?(a/1e7).toFixed(2)+'Cr':(a>=1e5?(a/1e5).toFixed(1)+'L':fmt(a));};
+const bn=(g,side,w)=>{if(!g||!g[w])return '<div class="sgcard">\u2014</div>';const a=g[w],iu=side==='ce'?0:2,idn=side==='ce'?1:3,up=a[iu],dn=a[idn],net=up+dn;
+ const cu=side==='ce'?'red':'green',cd2=side==='ce'?'green':'red',cn=net>0?cu:(net<0?cd2:'');
+ return '<div class="sgcard"><div class="sgup"><span class="'+cu+'">'+(up?'+'+sh(up):'0')+'</span> \u00b7 <span class="'+cd2+'">'+(dn?'\u2212'+sh(dn):'0')+'</span></div><div class="sgnet '+cn+'">'+(net===0?'0':(net>0?'\u25B2 +':'\u25BC \u2212')+sh(net))+'</div></div>';};
 const arw=v=>v>0?'\u25B2 ':(v<0?'\u25BC ':'');
 const signed=v=>v==null?'—':(v>0?'+':'')+fmt(v);
 const pct=v=>v==null?'':'('+(v>0?'+':'')+Number(v).toFixed(2)+'%)';
 const tagHtml=r=>(r.tags||[]).map(t=>'<div class="tag '+(t.side==='R'?'red':'green')+'">'+t.grade+' '+(t.side==='R'?'Resistance':'Support')+'</div>').join('');
+const grossLine=(g,k)=>{if(!g)return '';const ad=g[k+'_add'],rd=g[k+'_red'],f0=v=>v?lk(v):'0';const ca=k==='ce'?'red':'green',cr=k==='ce'?'green':'red';
+ return '<div class="tl" style="font-weight:500"><span class="'+ca+'">\u25B2 Added '+f0(ad)+'</span> &nbsp; <span class="'+cr+'">\u25BC Reduced '+f0(rd)+'</span></div>';};
 const lk=v=>{const a=Math.abs(v);return (v>0?'+':'−')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':(a/1e5).toFixed(1)+'L');};
 const topLine=(arr,label,cls)=>(arr&&arr.length)?'<div class="tl '+(cls||'')+'"><b>'+label+'</b> '+arr.map(x=>fmt(x.strike)+' '+lk(x.d)).join(' · ')+'</div>':'';
 const setText=(id,t)=>{document.getElementById(id).textContent=t;};
@@ -416,7 +428,7 @@ async function fastSpot(){
   liveSpot={spot:j.spot,diff:j.diff,pct:j.pct,t:Date.now()};applyLive();}catch(e){}
 }
 setInterval(fastSpot,1500);
-let swT='day';
+let swT='2';
 function setupSw(){document.querySelectorAll('#swTabs button').forEach(function(b){b.onclick=function(){swT=b.getAttribute('data-w');document.querySelectorAll('#swTabs button').forEach(function(x){x.className=(x===b)?'active':'';});if(latest)render();};});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupSw);else setupSw();
 let lastCandles=[],cM=5;
@@ -645,14 +657,14 @@ function render(){
   a1.classList.remove('red','green');a2.classList.remove('red','green');
   if(c)a1.classList.add(c);if(p)a2.classList.add(p);})();
  const tp=day.top||{};
- document.getElementById('dayCeTop').innerHTML=topLine(tp.ce_add,'Added:','red')+topLine(tp.ce_red,'Reduced:','green');
- document.getElementById('dayPeTop').innerHTML=topLine(tp.pe_add,'Added:','green')+topLine(tp.pe_red,'Reduced:','red');
+ document.getElementById('dayCeTop').innerHTML=grossLine(day.gross,'ce')+topLine(tp.ce_add,'Added:','red')+topLine(tp.ce_red,'Reduced:','green');
+ document.getElementById('dayPeTop').innerHTML=grossLine(day.gross,'pe')+topLine(tp.pe_add,'Added:','green')+topLine(tp.pe_red,'Reduced:','red');
  setText('maxPain',fmt(cd.max_pain));
  const cc=v=>(v==null||v===0)?'':(v>0?'red':'green');const pcc=v=>(v==null||v===0)?'':(v>0?'green':'red');
  const rr=cd.rows||[],ai=rr.findIndex(r=>r.is_atm);
  const sl=ai<0?[]:rr.slice(Math.max(0,ai-2),ai+3);
  const sk=swT==='day'?'day':swT+'m';document.getElementById('swW').textContent=swT==='day'?'today':'last '+(swT==='60'?'1h':(swT==='120'?'2h':swT+' min'));
- document.getElementById('nearBody').innerHTML=sl.map(r=>'<tr class="'+(r.is_atm?'atm':'')+'"><td class="'+cc(r['ce_'+sk])+'">'+bn(r['ce_'+sk],r.ce_oi)+arw(r['ce_'+sk])+signed(r['ce_'+sk])+'</td><td>'+fmt(r.strike)+'</td><td class="'+pcc(r['pe_'+sk])+'">'+bn(r['pe_'+sk],r.pe_oi)+arw(r['pe_'+sk])+signed(r['pe_'+sk])+'</td></tr>').join('')||'<tr><td colspan="3">—</td></tr>';
+ {const w=swT==='day'?'day':swT;document.getElementById('nearGrid').innerHTML='<div class="sgr sgh"><span class="a">CALL (CE)</span><span class="m">STRIKE</span><span class="b">PUT (PE)</span></div>'+(sl.map(r=>'<div class="sgr'+(r.is_atm?' sga':'')+'">'+bn(r.g,'ce',w)+'<div class="sgs">'+fmt(r.strike)+(r.is_atm?'<small>ATM</small>':'')+'</div>'+bn(r.g,'pe',w)+'</div>').join('')||'<div class="status">\u2014</div>');}
  const totals=(cd.timeframes||{})[String(tf)]||{};
  setText('callDelta',signed(totals.ce));
  setText('putDelta',signed(totals.pe));
@@ -918,6 +930,26 @@ def process_chain(chain, key, now):
         base = st["baseline"] = {"date": today, "time": now_ist.strftime("%H:%M"),
                                  "ce": ce_total, "pe": pe_total, "late": late,
                                  "snap": snapshot}
+    gr = st.get("gross")
+    if gr is None or gr["date"] != today:
+        gr = st["gross"] = {"date": today, "s": {}}
+    if base is not None and history and base["snap"] is not snapshot:
+        prev_snap = history[-1][1]
+        for k_, cur_ in snapshot.items():
+            p_ = prev_snap.get(k_)
+            if not p_:
+                continue
+            g_ = gr["s"].setdefault(k_, [0, 0, 0, 0])
+            d_ = cur_["ce"] - p_["ce"]
+            if d_ > 0:
+                g_[0] += d_
+            elif d_ < 0:
+                g_[1] += d_
+            d_ = cur_["pe"] - p_["pe"]
+            if d_ > 0:
+                g_[2] += d_
+            elif d_ < 0:
+                g_[3] += d_
     day = None
     if base is not None:
         day = {
@@ -944,6 +976,12 @@ def process_chain(chain, key, now):
             items.sort(key=(lambda x: -x[1]) if add else (lambda x: x[1]))
             return [{"strike": s, "d": d} for s, d in items[:3]]
 
+        day["gross"] = {
+            "ce_add": sum(x[1] for x in ce_d if x[1] > 0), "ce_red": sum(x[1] for x in ce_d if x[1] < 0),
+            "pe_add": sum(x[1] for x in pe_d if x[1] > 0), "pe_red": sum(x[1] for x in pe_d if x[1] < 0)}
+        if gr["s"]:
+            day["gross"] = {"ce_add": sum(v[0] for v in gr["s"].values()), "ce_red": sum(v[1] for v in gr["s"].values()),
+                            "pe_add": sum(v[2] for v in gr["s"].values()), "pe_red": sum(v[3] for v in gr["s"].values())}
         day["top"] = {"ce_add": best(ce_d, True), "ce_red": best(ce_d, False),
                       "pe_add": best(pe_d, True), "pe_red": best(pe_d, False)}
 
@@ -976,6 +1014,30 @@ def process_chain(chain, key, now):
                 return now_p - old_p
         return None
 
+    def gwin(sk, seconds):
+        # total OI added / reduced step by step inside the last `seconds`
+        target = now - seconds
+        i0 = next((i for i, (ts, _v) in enumerate(history) if ts >= target), len(history) - 1)
+        if i0 > 0:
+            i0 -= 1
+        g = [0, 0, 0, 0]
+        for i in range(i0, len(history) - 1):
+            a_ = history[i][1].get(sk)
+            b_ = history[i + 1][1].get(sk)
+            if not a_ or not b_:
+                continue
+            d = b_["ce"] - a_["ce"]
+            if d > 0:
+                g[0] += d
+            elif d < 0:
+                g[1] += d
+            d = b_["pe"] - a_["pe"]
+            if d > 0:
+                g[2] += d
+            elif d < 0:
+                g[3] += d
+        return g
+
     by_strike = sorted(parsed, key=lambda r: r["strike"])
     if atm is not None:
         ai = next((i for i, r in enumerate(by_strike) if r["strike"] == atm), 0)
@@ -985,6 +1047,9 @@ def process_chain(chain, key, now):
     rows = []
     for row in selected:
         out = dict(row, is_atm=(row["strike"] == atm))
+        sk_ = str(int(row["strike"])) if float(row["strike"]).is_integer() else str(row["strike"])
+        out["g"] = {str(m_): gwin(sk_, m_ * 60) for m_ in (2, 5, 15, 30, 60, 120)}
+        out["g"]["day"] = list(gr["s"].get(sk_, [0, 0, 0, 0]))
         for minutes in WINDOWS:
             out[f"ce_{minutes}m"] = delta(row["strike"], "ce", minutes * 60)
             out[f"pe_{minutes}m"] = delta(row["strike"], "pe", minutes * 60)
