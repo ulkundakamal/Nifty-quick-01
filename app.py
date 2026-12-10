@@ -1637,11 +1637,13 @@ def _num(v):
         return None
 
 
-def _gift_parse(o):
+def _gift_parse(o, ref=None):
+    """Find GIFT Nifty in any JSON. With `ref` (Nifty spot) only values within 8% of it are accepted."""
     keys_last = ("lastPrice", "lastTradedPrice", "ltp", "LTP", "last", "price", "lastPrice1")
     keys_chg = ("change", "chng", "netChange", "priceChange", "chg")
     keys_pct = ("pChange", "perChange", "changePercent", "percentChange", "pchange", "pct")
     keys_prev = ("previousClose", "prevClose", "pClose", "previous_close", "close")
+    cands = []
     stack = [o]
     while stack:
         x = stack.pop(0)
@@ -1657,11 +1659,18 @@ def _gift_parse(o):
                     pct = (last - prev) / prev * 100
                 if pct is None and chg is not None and last - chg:
                     pct = chg / (last - chg) * 100
-                return last, chg, pct
+                name = " ".join(str(v) for k, v in x.items() if isinstance(v, str)).lower()
+                cands.append((last, chg, pct, "gift" in name))
             stack.extend(x.values())
         elif isinstance(x, list):
             stack.extend(x)
-    return None
+    if ref:
+        near = [c for c in cands if abs(c[0] / ref - 1) < 0.08]
+        if not near:
+            return None
+        near.sort(key=lambda c: (not c[3], abs(c[0] - ref)))
+        return near[0][:3]
+    return cands[0][:3] if cands else None
 
 
 def gift_loop():
@@ -1682,11 +1691,11 @@ def gift_loop():
             raw = op.open(urllib.request.Request(url, headers=hdr), timeout=10).read().decode("utf-8", "replace")
             data = json.loads(raw)
             gift_live["raw"] = raw[:1500]
-            got = _gift_parse(data)
+            got = _gift_parse(data, spot_live.get('spot') or _chain_spot_and_base()[0])
             if got:
                 gift_live.update(last=got[0], chg=got[1], pct=got[2], ts=time.time(), err="")
             else:
-                gift_live["err"] = "price not found in response"
+                gift_live["err"] = "no value near Nifty spot in response (see raw)"
         except Exception as exc:
             gift_live["err"] = f"{type(exc).__name__}: {exc}"[:200]
             warmed = 0.0
