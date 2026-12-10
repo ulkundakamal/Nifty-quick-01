@@ -212,12 +212,13 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="alertBox"></div>
 <section class="panel" id="topPanel">
 <span id="expiry" style="display:none"></span><span id="atm" style="display:none"></span>
-<div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between">
+<div style="display:flex;gap:6px;align-items:flex-start;justify-content:space-between">
 <div style="flex:0 0 auto"><div class="tabs" id="idxBar"></div>
 <div class="tabs" id="expBar"></div></div>
-<div style="flex:1;min-width:0;text-align:right;margin-top:6px"><div id="mood" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none"></div>
-<div id="lvlLine" style="margin-top:4px;font-size:10.5px;line-height:1.4"></div></div>
+<div id="giftBox" style="flex:1;min-width:0;text-align:center;border:1.5px solid #b9ad8c;border-radius:10px;padding:3px 2px;margin-top:6px;line-height:1.25"><div id="giftV" style="font-size:14px;font-weight:700">—</div><div id="giftC" style="font-size:8.5px;font-weight:700;white-space:nowrap"></div></div>
+<div style="flex:0 0 auto;text-align:right;margin-top:6px"><div id="mood" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none"></div></div>
 </div>
+<div id="lvlLine" style="margin-top:4px;font-size:10.5px;line-height:1.4;text-align:right"></div>
 <div class="metrics" style="margin-top:10px">
 <div class="metric tg" id="m_spot" onclick="mTog('spot')"><div class="label">NIFTY 50 SPOT <span class="ar">▼</span></div><div class="value purple" id="spot">—</div><div class="label" id="spotChg" style="font-weight:700;margin-top:3px"></div></div>
 <div class="metric tg" id="m_pcr" onclick="mTog('pcr')"><div class="label">PCR (TOTAL OI) <span class="ar">▼</span></div><div class="value purple" id="pcr">—</div><div class="label" id="pcrChg" style="font-weight:700;margin-top:3px"></div></div>
@@ -265,12 +266,10 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="barChart"></div>
 <div class="status"><span class="red">■ Call OI</span> &nbsp; <span class="green">■ Put OI</span></div>
 </section>
-<section class="panel"><h2>Live Candles <span class="status">(spot · built while server is running)</span></h2>
-<div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button></div>
+<section class="panel"><h2>Live Candles <span class="status">(spot)</span></h2>
+<div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
 <div id="candleChart"></div>
-</section>
-<section class="panel"><h2>PCR Trend</h2>
-<div id="pcrChart"></div>
+<div id="macdChart"></div>
 </section>
 <section class="panel"><h2>Alert</h2>
 <div class="alertrow">
@@ -428,35 +427,63 @@ async function fastSpot(){
   liveSpot={spot:j.spot,diff:j.diff,pct:j.pct,t:Date.now()};applyLive();}catch(e){}
 }
 setInterval(fastSpot,1500);
+async function gift(){
+ try{const r=await fetch('/gift',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  const v=document.getElementById('giftV'),c=document.getElementById('giftC'),b=document.getElementById('giftBox');
+  if(!j.last||Date.now()/1000-j.ts>120){v.textContent='\u2014';v.style.color='';c.textContent='';b.style.borderColor='#b9ad8c';return;}
+  const d=j.chg||0,col=d>0?'#0b7a3b':(d<0?'#b3261e':'#6b6358'),sg=d>0?'+':'';
+  v.textContent=j.last.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});v.style.color=col;b.style.borderColor=col;
+  c.style.color=col;c.textContent=(d>0?'\u25B2 ':(d<0?'\u25BC ':''))+sg+d.toFixed(1)+(j.pct==null?'':' ('+sg+j.pct.toFixed(2)+'%)');}catch(e){}
+}
+gift();setInterval(gift,5000);
 let swT='2';
 function setupSw(){document.querySelectorAll('#swTabs button').forEach(function(b){b.onclick=function(){swT=b.getAttribute('data-w');document.querySelectorAll('#swTabs button').forEach(function(x){x.className=(x===b)?'active':'';});if(latest)render();};});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupSw);else setupSw();
-let lastCandles=[],cM=5;
-function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));renderCandles();}
-function renderCandles(){
- const el=document.getElementById('candleChart');if(!el)return;
- const step=cM*60000,out=[];
- lastCandles.forEach(c=>{const t=Math.floor(c[0]/step)*step,l=out[out.length-1];
-  if(l&&l[0]===t){l[2]=Math.max(l[2],c[2]);l[3]=Math.min(l[3],c[3]);l[4]=c[4];}else out.push([t,c[1],c[2],c[3],c[4]]);});
- const cs=out.slice(-40);
- if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';return;}
- const W=340,H=170,pl=40,pr=6,pt=8,pb=20;
- let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
- if(hi-lo<1){hi+=0.5;lo-=0.5;}
- const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
- const bw=(W-pl-pr)/cs.length,w=Math.max(2,bw*0.6);
- let g='';
- cs.forEach((c,i)=>{const x=pl+bw*i+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b';
-  const yo=y(c[1]),yc=y(c[4]);
-  g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+y(c[2]).toFixed(1)+'" y2="'+y(c[3]).toFixed(1)+'" stroke="'+col+'"/>'+
-     '<rect x="'+(x-w/2).toFixed(1)+'" y="'+Math.min(yo,yc).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(1,Math.abs(yo-yc)).toFixed(1)+'" fill="'+col+'"/>';});
- const last=cs[cs.length-1];
- el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%">'+g+
-  '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(1)+'</text>'+
-  '<text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(1)+'</text>'+
-  '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(cs[0][0])+'</text>'+
-  '<text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
-  '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+'</div>';
+let cM=5,cBusy=false,cLast=0;
+function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));cLast=0;renderCandles();}
+async function renderCandles(){
+ const el=document.getElementById('candleChart'),mc=document.getElementById('macdChart');if(!el||cBusy)return;
+ if(Date.now()-cLast<4000)return;cBusy=true;cLast=Date.now();
+ try{
+  const r=await fetch('/candles?m='+cM,{cache:'no-store'});if(!r.ok){cBusy=false;return;}
+  const j=await r.json(),cs=j.c||[];
+  if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';mc.innerHTML='';cBusy=false;return;}
+  const W=340,H=170,pl=40,pr=6,pt=8,pb=20,vw=j.vwap||[];
+  let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
+  vw.forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}});
+  if(hi-lo<1){hi+=0.5;lo-=0.5;}
+  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),bw=(W-pl-pr)/cs.length,w=Math.max(2,bw*0.6);
+  let g='',pts=[];
+  cs.forEach((c,i)=>{const x=pl+bw*i+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b',yo=y(c[1]),yc=y(c[4]);
+   g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+y(c[2]).toFixed(1)+'" y2="'+y(c[3]).toFixed(1)+'" stroke="'+col+'"/>'+
+      '<rect x="'+(x-w/2).toFixed(1)+'" y="'+Math.min(yo,yc).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(1,Math.abs(yo-yc)).toFixed(1)+'" fill="'+col+'"/>';
+   if(vw[i]!=null)pts.push(x.toFixed(1)+','+y(vw[i]).toFixed(1));});
+  const last=cs[cs.length-1],lv=vw[vw.length-1];
+  el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%">'+g+(pts.length>1?'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#7a3bd1" stroke-width="1.8"/>':'')+
+   '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(1)+'</text><text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(1)+'</text>'+
+   '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(cs[0][0])+'</text><text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
+   '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+(lv!=null?' · <span style="color:#7a3bd1;font-weight:700">VWAP '+lv.toFixed(1)+'</span>':'')+'</div>';
+  const mm=j.macd||[],sg=j.sig||[],hs=j.hist||[];
+  if(hs.filter(v=>v!=null).length<2){mc.innerHTML='<div class="status" style="margin-top:6px"><b>MACD</b> (12, 26, 9) — collecting: needs 34+ candles, now '+(j.n||0)+'.</div>';cBusy=false;return;}
+  const MH=110,mp=6,mr=62,ww=(W-pl+34-mr)/cs.length;
+  let mx=0;mm.concat(sg,hs).forEach(v=>{if(v!=null)mx=Math.max(mx,Math.abs(v));});if(mx<0.5)mx=0.5;mx*=1.1;
+  const ym=v=>MH/2-(v/mx)*(MH/2-mp),x0=6;
+  let hb='',pm=[],ps=[],prev=null;
+  cs.forEach((c,i)=>{const x=x0+ww*i,h=hs[i];
+   if(h!=null){const grow=prev==null||Math.abs(h)>=Math.abs(prev)||(h>0)!==(prev>0);
+    const col=h>=0?(grow?'#26a69a':'#b2dfdb'):(grow?'#ef2e6b':'#f9c9d4'),y1=ym(Math.max(h,0)),y2=ym(Math.min(h,0));
+    hb+='<rect x="'+x.toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+Math.max(1.5,ww*0.8).toFixed(1)+'" height="'+Math.max(1,y2-y1).toFixed(1)+'" fill="'+col+'"/>';prev=h;}
+   if(mm[i]!=null)pm.push((x+ww*0.4).toFixed(1)+','+ym(mm[i]).toFixed(1));
+   if(sg[i]!=null)ps.push((x+ww*0.4).toFixed(1)+','+ym(sg[i]).toFixed(1));});
+  const lh=hs[hs.length-1],lc=lh>=0?'#26a69a':'#ef2e6b',lx=W+34-mr+10;
+  mc.innerHTML='<div class="status" style="margin-top:8px"><b>MACD</b> (12, 26, 9)</div><svg viewBox="0 0 '+(W+34)+' '+MH+'" width="100%">'+
+   '<line x1="0" x2="'+(W+34-mr)+'" y1="'+(MH/2)+'" y2="'+(MH/2)+'" stroke="#e3e3e3"/>'+hb+
+   (pm.length>1?'<polyline points="'+pm.join(' ')+'" fill="none" stroke="#2962ff" stroke-width="1.8"/>':'')+
+   (ps.length>1?'<polyline points="'+ps.join(' ')+'" fill="none" stroke="#111" stroke-width="1.8"/>':'')+
+   '<text x="'+lx+'" y="10" font-size="8" fill="#6f6878">'+mx.toFixed(0)+'</text><text x="'+lx+'" y="'+(MH-2)+'" font-size="8" fill="#6f6878">-'+mx.toFixed(0)+'</text>'+
+   '<rect x="'+lx+'" y="'+(MH/2-11)+'" width="52" height="22" rx="4" fill="'+lc+'"/><text x="'+(lx+26)+'" y="'+(MH/2+4)+'" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">'+(lh>=0?'+':'')+lh.toFixed(2)+'</text></svg>';
+ }catch(e){}
+ cBusy=false;
 }
 let puT='2';
 function pkey(){return puT==='day'?'day':(puT+'m');}
@@ -673,8 +700,7 @@ function render(){
  ).join('')||'<tr><td colspan="5">No option rows</td></tr>';
  renderPrice(cd);
  document.getElementById('barChart').innerHTML=barChart(cd.chart,cd.atm)+'<div style="margin-top:6px">'+barTip(cd.chart||[])+'</div>';
- document.getElementById('pcrChart').innerHTML=lineChart(cd.trend);
- lastCandles=cd.candles||[];renderCandles();
+ renderCandles();
  if(liveSpot&&Date.now()-liveSpot.t<6000)applyLive();
  checkAlert(cd);
 }
@@ -1154,13 +1180,20 @@ def process_chain(chain, key, now):
     if spot:
         c1 = st.setdefault("c1", [])
         tm = int(now // 60) * 60000
+        tv_now = sum((r.get("ce_vol") or 0) + (r.get("pe_vol") or 0) for r in ordered)
+        ltv = st.get("last_tv")
+        dv = (tv_now - ltv) if (ltv is not None and tv_now >= ltv) else 0
+        st["last_tv"] = tv_now
         if c1 and c1[-1][0] == tm:
             c1[-1][2] = max(c1[-1][2], spot)
             c1[-1][3] = min(c1[-1][3], spot)
             c1[-1][4] = spot
+            if len(c1[-1]) < 6:
+                c1[-1].append(0)
+            c1[-1][5] += dv
         else:
-            c1.append([tm, spot, spot, spot, spot])
-            del c1[:-800]
+            c1.append([tm, spot, spot, spot, spot, dv])
+            del c1[:-4000]
     spot_chg = None
     if spot:
         sb = st.get("spot_base")
@@ -1195,7 +1228,6 @@ def process_chain(chain, key, now):
         "pcr_chg": pcr_chg,
         "spot_chg": spot_chg,
         "trend": list(st["pcr"]),
-        "candles": list(st.get("c1", [])),
     }
 
 
@@ -1203,7 +1235,7 @@ def poll_loop():
     global api
     mint_after = 0.0          # never ask SAHI for a new login token more often than this allows
     while True:
-        wait = REFRESH_SECONDS
+        wait = REFRESH_SECONDS if _market_hours() else 60     # fewer calls when the market is closed
         try:
             if api is None:
                 if time.time() < mint_after:
@@ -1267,6 +1299,64 @@ def poll_loop():
         time.sleep(wait)
 
 
+IST_MS = 19800000
+
+
+def build_candles(m):
+    """Aggregate stored 1-minute spot candles into m-minute candles, plus VWAP and MACD(12,26,9)."""
+    c1 = []
+    for k, st in list(store.items()):
+        if "|" not in k and st.get("c1"):
+            c1 = list(st["c1"])
+            break
+    out = []
+    for r in c1:
+        t = r[0]
+        vol = r[5] if len(r) > 5 else 0
+        day0 = (t + IST_MS) // 86400000 * 86400000 - IST_MS
+        if m >= 1440:
+            b = day0
+        elif m in (60, 120):
+            mins = (t - day0) // 60000
+            b = day0 + (555 + max(0, (mins - 555)) // m * m) * 60000
+        else:
+            b = t // (m * 60000) * (m * 60000)
+        if out and out[-1][0] == b:
+            o = out[-1]
+            o[2] = max(o[2], r[2]); o[3] = min(o[3], r[3]); o[4] = r[4]; o[5] += vol
+        else:
+            out.append([b, r[1], r[2], r[3], r[4], vol])
+    vwap = []
+    cur_day, pv, vv, ps, pn = None, 0.0, 0.0, 0.0, 0
+    for c in out:
+        day = (c[0] + IST_MS) // 86400000
+        if day != cur_day:
+            cur_day, pv, vv, ps, pn = day, 0.0, 0.0, 0.0, 0
+        typ = (c[2] + c[3] + c[4]) / 3.0
+        pv += typ * c[5]; vv += c[5]; ps += typ; pn += 1
+        vwap.append(None if m >= 1440 else round(pv / vv if vv > 0 else ps / pn, 2))
+    closes = [c[4] for c in out]
+
+    def ema(vals, n, start):
+        res = [None] * len(vals)
+        k_ = 2.0 / (n + 1)
+        e = None
+        for i in range(start, len(vals)):
+            if vals[i] is None:
+                continue
+            e = vals[i] if e is None else vals[i] * k_ + e * (1 - k_)
+            res[i] = e
+        return res
+    e12, e26 = ema(closes, 12, 0), ema(closes, 26, 0)
+    macd = [(e12[i] - e26[i]) if i >= 25 else None for i in range(len(closes))]
+    sig = ema(macd, 9, 25)
+    hist = [(macd[i] - sig[i]) if (macd[i] is not None and sig[i] is not None and i >= 33) else None for i in range(len(closes))]
+    n = 60
+    rd = lambda a: [None if x is None else round(x, 2) for x in a[-n:]]
+    return {"c": [[c[0], c[1], c[2], c[3], c[4]] for c in out[-n:]], "vwap": vwap[-n:],
+            "macd": rd(macd), "sig": rd(sig), "hist": rd(hist), "n": len(out)}
+
+
 class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         if not DASH_PASSWORD:
@@ -1283,7 +1373,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/candles") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1302,6 +1392,22 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/spot":
             body = json.dumps({k: spot_live[k] for k in ("spot", "diff", "pct", "ts", "err")}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/candles":
+            try:
+                q_ = dict(x.split("=", 1) for x in urlparse(self.path).query.split("&") if "=" in x)
+                m_ = int(q_.get("m", "5"))
+                if m_ not in (1, 5, 15, 60, 120, 1440):
+                    m_ = 5
+                body = json.dumps(build_candles(m_)).encode()
+            except Exception as exc:
+                body = json.dumps({"c": [], "err": str(exc)}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/gift":
+            body = json.dumps({k: gift_live[k] for k in ("last", "chg", "pct", "ts", "err")}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/rawgift":
+            body = json.dumps(gift_live, default=str, indent=2).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/rawltp":
             body = json.dumps(spot_live, default=str, indent=2).encode()
@@ -1512,6 +1618,82 @@ def _chain_spot_and_base():
     return cs, base
 
 
+# ---------------- GIFT Nifty (free public source, display only) ----------------
+GIFT_SECONDS = float(os.environ.get("GIFT_SECONDS", "5"))
+GIFT_URL = os.environ.get("GIFT_URL", "").strip()          # optional: your own JSON url
+NSE_HOME = "https://www.nseindia.com/"
+NSE_GIFT = "https://www.nseindia.com/api/NextApi/apiClient?functionName=getGiftNifty"
+gift_live = {"last": None, "chg": None, "pct": None, "ts": 0, "err": "", "raw": None}
+
+
+def _num(v):
+    try:
+        if isinstance(v, bool):
+            return None
+        if isinstance(v, str):
+            v = v.replace(",", "").replace("%", "").strip()
+        return float(v)
+    except Exception:
+        return None
+
+
+def _gift_parse(o):
+    keys_last = ("lastPrice", "lastTradedPrice", "ltp", "LTP", "last", "price", "lastPrice1")
+    keys_chg = ("change", "chng", "netChange", "priceChange", "chg")
+    keys_pct = ("pChange", "perChange", "changePercent", "percentChange", "pchange", "pct")
+    keys_prev = ("previousClose", "prevClose", "pClose", "previous_close", "close")
+    stack = [o]
+    while stack:
+        x = stack.pop(0)
+        if isinstance(x, dict):
+            last = next((_num(x[k]) for k in keys_last if k in x and _num(x[k]) is not None), None)
+            if last and last > 1000:
+                chg = next((_num(x[k]) for k in keys_chg if k in x and _num(x[k]) is not None), None)
+                pct = next((_num(x[k]) for k in keys_pct if k in x and _num(x[k]) is not None), None)
+                prev = next((_num(x[k]) for k in keys_prev if k in x and _num(x[k]) is not None), None)
+                if chg is None and prev:
+                    chg = last - prev
+                if pct is None and prev:
+                    pct = (last - prev) / prev * 100
+                if pct is None and chg is not None and last - chg:
+                    pct = chg / (last - chg) * 100
+                return last, chg, pct
+            stack.extend(x.values())
+        elif isinstance(x, list):
+            stack.extend(x)
+    return None
+
+
+def gift_loop():
+    import urllib.request
+    from http.cookiejar import CookieJar
+    jar = CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    hdr = {"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+           "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9",
+           "Referer": NSE_HOME}
+    warmed = 0.0
+    while True:
+        try:
+            if not GIFT_URL and time.time() - warmed > 600:
+                op.open(urllib.request.Request(NSE_HOME, headers=hdr), timeout=10).read(2000)
+                warmed = time.time()
+            url = GIFT_URL or NSE_GIFT
+            raw = op.open(urllib.request.Request(url, headers=hdr), timeout=10).read().decode("utf-8", "replace")
+            data = json.loads(raw)
+            gift_live["raw"] = raw[:1500]
+            got = _gift_parse(data)
+            if got:
+                gift_live.update(last=got[0], chg=got[1], pct=got[2], ts=time.time(), err="")
+            else:
+                gift_live["err"] = "price not found in response"
+        except Exception as exc:
+            gift_live["err"] = f"{type(exc).__name__}: {exc}"[:200]
+            warmed = 0.0
+        time.sleep(max(2.0, GIFT_SECONDS))
+
+
+
 def fast_spot_loop():
     while True:
         t0 = time.time()
@@ -1546,7 +1728,8 @@ def fast_spot_loop():
                         c1[-1][4] = v
         except Exception as exc:
             spot_live["err"] = f"{type(exc).__name__}: {exc}"
-            time.sleep(3)
+            low_ = spot_live["err"].lower()
+            time.sleep(30 if ("429" in low_ or "ratelimit" in low_) else 3)
         time.sleep(max(0.3, FAST_SPOT_SECONDS - (time.time() - t0)))
 
 
@@ -1559,6 +1742,7 @@ def main():
     threading.Thread(target=poll_loop, daemon=True).start()
     threading.Thread(target=keep_alive, daemon=True).start()
     threading.Thread(target=fast_spot_loop, daemon=True).start()
+    threading.Thread(target=gift_loop, daemon=True).start()
     if DHAN_CLIENT_ID and DHAN_TOKEN:
         threading.Thread(target=dhan_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
