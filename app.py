@@ -1639,9 +1639,15 @@ def _num(v):
 
 def _gift_parse(o, ref=None):
     """Find GIFT Nifty in any JSON. With `ref` (Nifty spot) only values within 8% of it are accepted."""
-    keys_last = ("lastPrice", "lastTradedPrice", "ltp", "LTP", "last", "price", "lastPrice1")
-    keys_chg = ("change", "chng", "netChange", "priceChange", "chg")
-    keys_pct = ("pChange", "perChange", "changePercent", "percentChange", "pchange", "pct")
+    try:                                    # NSE gives it directly as data.giftNifty
+        gn = (o.get("data") or {}).get("giftNifty")
+        if isinstance(gn, dict) and _num(gn.get("lastprice")):
+            return _num(gn["lastprice"]), _num(gn.get("daychange")), _num(gn.get("perchange"))
+    except Exception:
+        pass
+    keys_last = ("lastPrice", "lastprice", "lastTradedPrice", "ltp", "LTP", "last", "price", "lastPrice1")
+    keys_chg = ("change", "chng", "netChange", "priceChange", "chg", "daychange")
+    keys_pct = ("pChange", "perChange", "perchange", "changePercent", "percentChange", "pchange", "pct")
     keys_prev = ("previousClose", "prevClose", "pClose", "previous_close", "close")
     cands = []
     stack = [o]
