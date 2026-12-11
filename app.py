@@ -271,7 +271,10 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="candleChart"></div>
 <div id="macdChart"></div>
 </section>
-<section class="panel"><h2>Alert</h2>
+<section class="panel" id="sigPanel"><h2>Signal <span class="status">(hint from the numbers, not advice)</span></h2>
+<div id="sigBox"><div class="status">Waiting for market data\u2026</div></div>
+</section>
+<section class="panel" id="oldAlert" style="display:none"><h2>Alert</h2>
 <div class="alertrow">
 <span>Warn when Call or Put OI change in last</span>
 <select id="alertMin" style="padding:7px;border:1px solid #d8d1e1;border-radius:8px;font-size:14px"><option value="2">2 min</option><option value="3">3 min</option><option value="5" selected>5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select>
@@ -446,15 +449,15 @@ async function renderCandles(){
  if(Date.now()-cLast<4000)return;cBusy=true;cLast=Date.now();
  try{
   const r=await fetch('/candles?m='+cM,{cache:'no-store'});if(!r.ok){cBusy=false;return;}
-  const j=await r.json(),cs=j.c||[];
+  const j=await r.json(),cs=j.c||[];window.cJ=j;try{sigRender();}catch(e){}
   if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';mc.innerHTML='';cBusy=false;return;}
   const W=340,H=170,pl=40,pr=6,pt=8,pb=20,vw=j.vwap||[];
   let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
   vw.forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}});
   if(hi-lo<1){hi+=0.5;lo-=0.5;}
-  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),bw=(W-pl-pr)/cs.length,w=Math.max(2,bw*0.6);
+  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),SL=Math.max(cs.length,40),off=SL-cs.length,bw=(W-pl-pr)/SL,w=Math.max(2,bw*0.6);
   let g='',pts=[];
-  cs.forEach((c,i)=>{const x=pl+bw*i+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b',yo=y(c[1]),yc=y(c[4]);
+  cs.forEach((c,i)=>{const x=pl+bw*(i+off)+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b',yo=y(c[1]),yc=y(c[4]);
    g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+y(c[2]).toFixed(1)+'" y2="'+y(c[3]).toFixed(1)+'" stroke="'+col+'"/>'+
       '<rect x="'+(x-w/2).toFixed(1)+'" y="'+Math.min(yo,yc).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(1,Math.abs(yo-yc)).toFixed(1)+'" fill="'+col+'"/>';
    if(vw[i]!=null)pts.push(x.toFixed(1)+','+y(vw[i]).toFixed(1));});
@@ -464,12 +467,12 @@ async function renderCandles(){
    '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(cs[0][0])+'</text><text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
    '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+(lv!=null?' · <span style="color:#7a3bd1;font-weight:700">VWAP '+lv.toFixed(1)+'</span>':'')+'</div>';
   const mm=j.macd||[],sg=j.sig||[],hs=j.hist||[];
-  if(hs.filter(v=>v!=null).length<2){mc.innerHTML='<div class="status" style="margin-top:6px"><b>MACD</b> (12, 26, 9) — collecting: needs 34+ candles, now '+(j.n||0)+'.</div>';cBusy=false;return;}
-  const MH=110,mp=6,mr=62,ww=(W-pl+34-mr)/cs.length;
+  if(hs.filter(v=>v!=null).length<2){mc.innerHTML='<div class="status" style="margin-top:6px"><b>MACD</b> (12, 26, 9) — collecting: needs at least 3 candles, now '+(j.n||0)+'.</div>';cBusy=false;return;}
+  const MH=110,mp=6,mr=62,ww=(W-pl+34-mr)/SL;
   let mx=0;mm.concat(sg,hs).forEach(v=>{if(v!=null)mx=Math.max(mx,Math.abs(v));});if(mx<0.5)mx=0.5;mx*=1.1;
   const ym=v=>MH/2-(v/mx)*(MH/2-mp),x0=6;
   let hb='',pm=[],ps=[],prev=null;
-  cs.forEach((c,i)=>{const x=x0+ww*i,h=hs[i];
+  cs.forEach((c,i)=>{const x=x0+ww*(i+off),h=hs[i];
    if(h!=null){const grow=prev==null||Math.abs(h)>=Math.abs(prev)||(h>0)!==(prev>0);
     const col=h>=0?(grow?'#26a69a':'#b2dfdb'):(grow?'#ef2e6b':'#f9c9d4'),y1=ym(Math.max(h,0)),y2=ym(Math.min(h,0));
     hb+='<rect x="'+x.toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+Math.max(1.5,ww*0.8).toFixed(1)+'" height="'+Math.max(1,y2-y1).toFixed(1)+'" fill="'+col+'"/>';prev=h;}
@@ -539,7 +542,7 @@ function renderPrice(cd){
 function moodRender(cd){
  const el=document.getElementById('mood');
  const day=cd.day,sc=cd.spot_chg;
- if(!day||day.ce==null||sc==null){el.style.display='none';return;}
+ if(!day||day.ce==null||sc==null){window.mScore=null;el.style.display='none';return;}
  let sc_=0;const why=[];
  const pcr=cd.pcr;
  if(pcr!=null){if(pcr>=1.1){sc_++;why.push('PCR high');}else if(pcr<=0.8){sc_--;why.push('PCR low');}}
@@ -556,8 +559,34 @@ function moodRender(cd){
  if(sc_>=2){name='BULLISH';bg='#dff3e6';col='#087b42';}
  else if(sc_<=-2){name='BEARISH';bg='#fbe0e0';col='#c52b2b';}
  else{name='SIDEWAYS';bg='#fff3cd';col='#8a6200';}
+ window.mScore=sc_;window.mWhy=why;
  el.style.display='inline-block';el.style.background=bg;el.style.color=col;
  el.innerHTML='<b style="font-size:12px">'+name+'</b> <span style="opacity:.8">· '+(sc_>0?'+':'')+sc_+'</span>';
+}
+function sigRender(){
+ const el=document.getElementById('sigBox');if(!el)return;
+ const sc=window.mScore;
+ if(sc==null){el.innerHTML='<div class="status">Waiting for market data (after 09:15)…</div>';return;}
+ let t=sc;const why=(window.mWhy||[]).slice(),cj=window.cJ;
+ if(cj&&cj.c&&cj.c.length){const lc=cj.c[cj.c.length-1],v=(cj.vwap||[])[cj.vwap.length-1];
+  if(v!=null){if(lc[4]>v){t++;why.push('Spot above VWAP');}else if(lc[4]<v){t--;why.push('Spot below VWAP');}}
+  const h=(cj.hist||[])[cj.hist.length-1];
+  if(h!=null){if(h>0){t++;why.push('MACD histogram positive');}else if(h<0){t--;why.push('MACD histogram negative');}}}
+ let name,bg,col;
+ if(t>=4){name='▲▲ STRONG BUY side (CALL)';bg='#c9ecd5';col='#066a38';}
+ else if(t>=2){name='▲ BUY side (CALL)';bg='#dff3e6';col='#087b42';}
+ else if(t<=-4){name='▼▼ STRONG SELL side (PUT)';bg='#f6c9c9';col='#a31f1f';}
+ else if(t<=-2){name='▼ SELL side (PUT)';bg='#fbe0e0';col='#c52b2b';}
+ else{name='● WAIT';bg='#fff3cd';col='#8a6200';}
+ el.innerHTML='<div style="background:'+bg+';color:'+col+';border-radius:10px;padding:10px 12px"><div style="font-size:16px;font-weight:700">'+name+'</div><div style="font-size:11px">Score '+(t>0?'+':'')+t+' (range -6 to +6)</div></div>'+
+  '<div class="status" style="margin-top:6px">'+(why.length?why.join(' · '):'No clear points')+'</div>';
+}
+async function askAI(){
+ const b=document.getElementById('aiBtn'),o=document.getElementById('aiOut');
+ b.textContent='Thinking…';o.textContent='';
+ try{const r=await fetch('/ai',{cache:'no-store'});const j=await r.json();o.textContent=j.err?('⚠ '+j.err):j.text;}
+ catch(e){o.textContent='⚠ Could not reach the server.';}
+ b.textContent='AI analysis';
 }
 function lvlRender(cd){
  const el=document.getElementById('lvlLine'),rows=cd.rows||[],sp=cd.spot;
@@ -582,6 +611,7 @@ function checkStale(){
 setInterval(checkStale,5000);
 let lastBu=0;
 function checkBuildup(cd){
+ return;
  const box=document.getElementById('buBox');
  if(!document.getElementById('buOn').checked){box.style.display='none';return;}
  const m=document.getElementById('buMin').value;
@@ -606,6 +636,7 @@ function checkBuildup(cd){
  }
 }
 function checkAlert(cd){
+ return;
  const box=document.getElementById('alertBox');
  const am=document.getElementById('alertMin').value;
  const t=cd.timeframes&&cd.timeframes[am];
@@ -638,7 +669,7 @@ function render(){
  const cd=curData();
  if(!cd)return;
  lvlRender(cd);
- moodRender(cd);
+ moodRender(cd);sigRender();
  checkBuildup(cd);
  const lateT=(cd.day&&cd.day.late)?cd.day.since:((cd.pcr_chg&&cd.pcr_chg.late)?cd.pcr_chg.since:null);
  if(lateT)setText('status',document.getElementById('status').textContent+' · Note: counting started '+lateT+' (service started after 09:15)');
@@ -1314,6 +1345,9 @@ def build_candles(m):
         t = r[0]
         vol = r[5] if len(r) > 5 else 0
         day0 = (t + IST_MS) // 86400000 * 86400000 - IST_MS
+        mm_ = (t - day0) // 60000
+        if mm_ < 555 or mm_ > 930:          # only the 09:15-15:30 session (no pre-open noise)
+            continue
         if m >= 1440:
             b = day0
         elif m in (60, 120):
@@ -1348,9 +1382,10 @@ def build_candles(m):
             res[i] = e
         return res
     e12, e26 = ema(closes, 12, 0), ema(closes, 26, 0)
-    macd = [(e12[i] - e26[i]) if i >= 25 else None for i in range(len(closes))]
-    sig = ema(macd, 9, 25)
-    hist = [(macd[i] - sig[i]) if (macd[i] is not None and sig[i] is not None and i >= 33) else None for i in range(len(closes))]
+    # like TradingView: start from the first candle (early values settle after about 34 candles)
+    macd = [(e12[i] - e26[i]) if i >= 1 else None for i in range(len(closes))]
+    sig = ema(macd, 9, 1)
+    hist = [(macd[i] - sig[i]) if (macd[i] is not None and sig[i] is not None) else None for i in range(len(closes))]
     n = 60
     rd = lambda a: [None if x is None else round(x, 2) for x in a[-n:]]
     return {"c": [[c[0], c[1], c[2], c[3], c[4]] for c in out[-n:]], "vwap": vwap[-n:],
@@ -1373,7 +1408,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/candles") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/candles", "/ai") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1402,6 +1437,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.dumps(build_candles(m_)).encode()
             except Exception as exc:
                 body = json.dumps({"c": [], "err": str(exc)}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/ai":
+            body = json.dumps(ai_analyse()).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/gift":
             body = json.dumps({k: gift_live[k] for k in ("last", "chg", "pct", "ts", "err")}).encode()
@@ -1616,6 +1654,85 @@ def _chain_spot_and_base():
     except Exception:
         pass
     return cs, base
+
+
+# ---------------- AI analysis (button only; needs ANTHROPIC_API_KEY) ----------------
+AI_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+AI_MODEL = os.environ.get("AI_MODEL", "claude-sonnet-5-5").strip()
+AI_MAX_DAY = int(os.environ.get("AI_MAX_DAY", "40"))
+ai_state = {"day": "", "n": 0, "last": 0.0, "text": ""}
+AI_SYSTEM = (
+    "You are a careful NIFTY option-chain analyst. Reply in simple Bengali (Bangla script, keep English "
+    "market terms like PCR, OI, VWAP, MACD). Use at most 9 short lines. Line 1: the signal, one of "
+    "'Buy side (CALL)', 'Sell side (PUT)' or 'Wait', with strength (weak / medium / strong). Then 3-5 short "
+    "reasons using ONLY the numbers given. Then one line on what could make this wrong, and one line with the "
+    "nearest resistance and support if given. Never promise profit. Last line: 'এটা পরামর্শ নয়, সিদ্ধান্ত আপনার।'"
+)
+
+
+def ai_summary():
+    cd = next(iter((sahi_part.get("data") or {}).values()), None)
+    if not cd:
+        return None
+    rows = cd.get("rows") or []
+    atm = cd.get("atm")
+    near = []
+    for r in rows:
+        if atm is not None and abs(r["strike"] - atm) <= 150:
+            g = r.get("g") or {}
+            near.append({"strike": r["strike"], "ce_oi": r.get("ce_oi"), "pe_oi": r.get("pe_oi"),
+                         "g15": g.get("15"), "g_day": g.get("day")})
+    day = cd.get("day") or {}
+    out = {"spot": cd.get("spot"), "atm": atm, "pcr": cd.get("pcr"), "spot_change": cd.get("spot_chg"),
+           "total_call_oi": cd.get("ce_total"), "total_put_oi": cd.get("pe_total"),
+           "day_call_oi_change": day.get("ce"), "day_put_oi_change": day.get("pe"), "day_gross": day.get("gross"),
+           "max_pain": cd.get("max_pain"), "near_strikes (g=[ce_up,ce_down,pe_up,pe_down])": near,
+           "gift_nifty": {k: gift_live.get(k) for k in ("last", "chg", "pct")}}
+    try:
+        c5 = build_candles(5)
+        out["candles_5m_last6_[t,o,h,l,c]"] = c5["c"][-6:]
+        out["vwap_last"] = c5["vwap"][-1] if c5["vwap"] else None
+        out["macd_hist_last3"] = c5["hist"][-3:]
+    except Exception:
+        pass
+    return out
+
+
+def ai_analyse():
+    if not AI_KEY:
+        return {"err": "AI key is not set. Add ANTHROPIC_API_KEY in Render > Environment."}
+    today = datetime.now(IST).strftime("%Y-%m-%d")
+    if ai_state["day"] != today:
+        ai_state.update(day=today, n=0)
+    if time.time() - ai_state["last"] < 20 and ai_state["text"]:
+        return {"text": ai_state["text"], "cached": True}
+    if ai_state["n"] >= AI_MAX_DAY:
+        return {"err": f"Daily AI limit reached ({AI_MAX_DAY}). Change AI_MAX_DAY in Render if you want more."}
+    summ = ai_summary()
+    if not summ:
+        return {"err": "No market data yet. Try after the data loads."}
+    import urllib.request
+    import urllib.error
+    body = {"model": AI_MODEL, "max_tokens": 700, "system": AI_SYSTEM,
+            "messages": [{"role": "user", "content": "Current data (JSON):\n" + json.dumps(summ, default=str)}]}
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode(),
+                                 headers={"x-api-key": AI_KEY, "anthropic-version": "2023-06-01",
+                                          "content-type": "application/json"})
+    try:
+        resp = json.loads(urllib.request.urlopen(req, timeout=50).read().decode("utf-8", "replace"))
+        text = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text").strip()
+        if not text:
+            return {"err": "AI returned no text."}
+        ai_state.update(n=ai_state["n"] + 1, last=time.time(), text=text)
+        return {"text": text}
+    except urllib.error.HTTPError as exc:
+        try:
+            msg = exc.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            msg = ""
+        return {"err": f"AI error {exc.code}: {msg}"}
+    except Exception as exc:
+        return {"err": f"{type(exc).__name__}: {exc}"[:300]}
 
 
 # ---------------- GIFT Nifty (free public source, display only) ----------------
