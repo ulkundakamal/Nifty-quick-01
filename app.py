@@ -226,6 +226,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="metric"><div class="label">TOTAL PUT OI</div><div class="value green" id="pe">—</div></div>
 </div>
 </section>
+<section class="panel" id="sigPanel"><h2 onclick="sigTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Signal <span class="status">(hint from the numbers, not advice)</span></span><span id="sigA" style="font-size:14px">▼</span></h2>
+<div id="sigBox"><div class="status">Waiting for market data\u2026</div></div>
+</section>
 <section class="panel dayp" id="pTod"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
 <div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div><div id="dayCeTop" class="red"></div></div>
@@ -262,7 +265,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="status" style="margin-bottom:4px">Long Build-up = price↑ OI↑ · Short Build-up = price↓ OI↑ · Short Covering = price↑ OI↓ · Long Unwinding = price↓ OI↓. Indicative only.</div>
 <div class="tablewrap"><table class="pt"><thead id="priceHead"></thead><tbody id="priceBody"></tbody></table></div>
 </section>
-<section class="panel"><h2>OI by Strike (ATM ± 7)</h2>
+<section class="panel" style="display:none"><h2>OI by Strike (ATM ± 7)</h2>
 <div id="barChart"></div>
 <div class="status"><span class="red">■ Call OI</span> &nbsp; <span class="green">■ Put OI</span></div>
 </section>
@@ -270,9 +273,6 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
 <div id="candleChart"></div>
 <div id="macdChart"></div>
-</section>
-<section class="panel" id="sigPanel"><h2>Signal <span class="status">(hint from the numbers, not advice)</span></h2>
-<div id="sigBox"><div class="status">Waiting for market data\u2026</div></div>
 </section>
 <section class="panel" id="oldAlert" style="display:none"><h2>Alert</h2>
 <div class="alertrow">
@@ -563,18 +563,28 @@ function moodRender(cd){
  el.style.display='inline-block';el.style.background=bg;el.style.color=col;
  el.innerHTML='<b style="font-size:12px">'+name+'</b> <span style="opacity:.8">· '+(sc_>0?'+':'')+sc_+'</span>';
 }
+window.sigMin=false;try{window.sigMin=localStorage.getItem('sigMin')==='1'}catch(e){}
+function sigTog(){window.sigMin=!window.sigMin;try{localStorage.setItem('sigMin',window.sigMin?'1':'0')}catch(e){}sigDraw();}
+function sigDraw(){
+ const el=document.getElementById('sigBox'),ar=document.getElementById('sigA');if(!el)return;
+ if(ar)ar.textContent=window.sigMin?'▶':'▼';
+ const j=window.sigJ;
+ if(!j||j.score==null||Date.now()/1000-j.ts>180){el.innerHTML='<div class="status">Waiting for market data (after 09:15)…</div>';return;}
+ const t=j.score;let bg,col;
+ if(j.label==='SB'){bg='#c9ecd5';col='#066a38';}else if(j.label==='B'){bg='#dff3e6';col='#087b42';}
+ else if(j.label==='SS'){bg='#f6c9c9';col='#a31f1f';}else if(j.label==='S'){bg='#fbe0e0';col='#c52b2b';}else{bg='#fff3cd';col='#8a6200';}
+ const ic={SB:'▲▲ ',B:'▲ ',SS:'▼▼ ',S:'▼ ',W:'● '}[j.label]||'';
+ if(window.sigMin){
+  el.innerHTML='<div style="background:'+bg+';color:'+col+';border-radius:8px;padding:5px 10px;font-size:13px;font-weight:700">'+ic+j.name+' <span style="font-weight:400;font-size:11px">('+(t>0?'+':'')+t+')</span></div>';
+  return;
+ }
+ el.innerHTML='<div style="background:'+bg+';color:'+col+';border-radius:10px;padding:10px 12px"><div style="font-size:16px;font-weight:700">'+ic+j.name+'</div><div style="font-size:11px">Score '+(t>0?'+':'')+t+' (range -6 to +6)</div></div>'+
+  '<div class="status" style="margin-top:6px">'+((j.why&&j.why.length)?j.why.join(' · '):'No clear points')+'</div>'+
+  (j.sent?'<div class="status">Last push sent: '+({SB:'STRONG BUY',B:'BUY',SS:'STRONG SELL',S:'SELL',W:'WAIT'}[j.sent]||j.sent)+'</div>':'');
+}
 async function sigRender(){
- const el=document.getElementById('sigBox');if(!el)return;
  try{
-  const r=await fetch('/signal',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
-  if(j.score==null||Date.now()/1000-j.ts>180){el.innerHTML='<div class="status">Waiting for market data (after 09:15)…</div>';return;}
-  const t=j.score;let bg,col;
-  if(j.label==='SB'){bg='#c9ecd5';col='#066a38';}else if(j.label==='B'){bg='#dff3e6';col='#087b42';}
-  else if(j.label==='SS'){bg='#f6c9c9';col='#a31f1f';}else if(j.label==='S'){bg='#fbe0e0';col='#c52b2b';}else{bg='#fff3cd';col='#8a6200';}
-  const ic={SB:'▲▲ ',B:'▲ ',SS:'▼▼ ',S:'▼ ',W:'● '}[j.label]||'';
-  el.innerHTML='<div style="background:'+bg+';color:'+col+';border-radius:10px;padding:10px 12px"><div style="font-size:16px;font-weight:700">'+ic+j.name+'</div><div style="font-size:11px">Score '+(t>0?'+':'')+t+' (range -6 to +6)</div></div>'+
-   '<div class="status" style="margin-top:6px">'+((j.why&&j.why.length)?j.why.join(' · '):'No clear points')+'</div>'+
-   (j.sent?'<div class="status">Last push sent: '+({SB:'STRONG BUY',B:'BUY',SS:'STRONG SELL',S:'SELL',W:'WAIT'}[j.sent]||j.sent)+'</div>':'');
+  const r=await fetch('/signal',{cache:'no-store'});if(!r.ok)return;window.sigJ=await r.json();sigDraw();
  }catch(e){}
 }
 sigRender();setInterval(sigRender,5000);
@@ -746,7 +756,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catc
 function setupFold(){
  document.querySelectorAll('section.panel').forEach(function(sec,i){
   const h=sec.querySelector('h2');
-  if(!h||h.getAttribute('onclick')||h.dataset.fold||h.textContent.indexOf('Strikes (')!==0)return;
+  if(!h||h.getAttribute('onclick')||h.dataset.fold)return;
   h.dataset.fold='1';
   const key='c_'+(sec.id||('p'+i));
   const ar=document.createElement('span');ar.style.cssText='float:right;font-size:13px;opacity:.7';
