@@ -1673,7 +1673,7 @@ def _chain_spot_and_base():
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()           # free push via the ntfy app
 TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()     # optional: Telegram bot
 TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-SIGNAL_GAP = int(os.environ.get("SIGNAL_GAP", "300"))           # at least this many seconds between pushes
+SIGNAL_GAP = int(os.environ.get("SIGNAL_GAP", "180"))           # at least this many seconds between pushes
 SIGNAL_NOTIFY_WAIT = os.environ.get("SIGNAL_NOTIFY_WAIT", "").strip() == "1"
 sig_live = {"name": None, "label": None, "score": None, "why": [], "spot": None, "ts": 0, "sent": None, "sent_ts": 0, "err": ""}
 
@@ -1785,7 +1785,7 @@ def signal_loop():
                 else:
                     stable_label, stable_n = r["label"], 1
                 want = r["label"] != sig_live["sent"] and (r["label"] != "W" or SIGNAL_NOTIFY_WAIT)
-                if (stable_n >= 3 and want and _market_hours() and time.time() - sig_live["sent_ts"] >= SIGNAL_GAP):
+                if (stable_n >= 3 and want and _market_hours() and (r["label"] in ("SB", "SS") or time.time() - sig_live["sent_ts"] >= SIGNAL_GAP)):
                     sp = f"{r['spot']:,.1f}" if r.get("spot") else "-"
                     msg = f"{r['name']}  (score {r['score']:+d})\nNIFTY {sp}\n" + " | ".join(r["why"])
                     res = push_notify("NIFTY " + r["name"].split(" side")[0], msg)
@@ -2024,3 +2024,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
