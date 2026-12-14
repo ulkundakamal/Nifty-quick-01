@@ -449,7 +449,7 @@ async function renderCandles(){
  if(Date.now()-cLast<4000)return;cBusy=true;cLast=Date.now();
  try{
   const r=await fetch('/candles?m='+cM,{cache:'no-store'});if(!r.ok){cBusy=false;return;}
-  const j=await r.json(),cs=j.c||[];window.cJ=j;try{sigRender();}catch(e){}
+  const j=await r.json(),cs=j.c||[];window.cJ=j;
   if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';mc.innerHTML='';cBusy=false;return;}
   const W=340,H=170,pl=40,pr=6,pt=8,pb=20,vw=j.vwap||[];
   let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
@@ -563,24 +563,21 @@ function moodRender(cd){
  el.style.display='inline-block';el.style.background=bg;el.style.color=col;
  el.innerHTML='<b style="font-size:12px">'+name+'</b> <span style="opacity:.8">· '+(sc_>0?'+':'')+sc_+'</span>';
 }
-function sigRender(){
+async function sigRender(){
  const el=document.getElementById('sigBox');if(!el)return;
- const sc=window.mScore;
- if(sc==null){el.innerHTML='<div class="status">Waiting for market data (after 09:15)…</div>';return;}
- let t=sc;const why=(window.mWhy||[]).slice(),cj=window.cJ;
- if(cj&&cj.c&&cj.c.length){const lc=cj.c[cj.c.length-1],v=(cj.vwap||[])[cj.vwap.length-1];
-  if(v!=null){if(lc[4]>v){t++;why.push('Spot above VWAP');}else if(lc[4]<v){t--;why.push('Spot below VWAP');}}
-  const h=(cj.hist||[])[cj.hist.length-1];
-  if(h!=null){if(h>0){t++;why.push('MACD histogram positive');}else if(h<0){t--;why.push('MACD histogram negative');}}}
- let name,bg,col;
- if(t>=4){name='▲▲ STRONG BUY side (CALL)';bg='#c9ecd5';col='#066a38';}
- else if(t>=2){name='▲ BUY side (CALL)';bg='#dff3e6';col='#087b42';}
- else if(t<=-4){name='▼▼ STRONG SELL side (PUT)';bg='#f6c9c9';col='#a31f1f';}
- else if(t<=-2){name='▼ SELL side (PUT)';bg='#fbe0e0';col='#c52b2b';}
- else{name='● WAIT';bg='#fff3cd';col='#8a6200';}
- el.innerHTML='<div style="background:'+bg+';color:'+col+';border-radius:10px;padding:10px 12px"><div style="font-size:16px;font-weight:700">'+name+'</div><div style="font-size:11px">Score '+(t>0?'+':'')+t+' (range -6 to +6)</div></div>'+
-  '<div class="status" style="margin-top:6px">'+(why.length?why.join(' · '):'No clear points')+'</div>';
+ try{
+  const r=await fetch('/signal',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  if(j.score==null||Date.now()/1000-j.ts>180){el.innerHTML='<div class="status">Waiting for market data (after 09:15)…</div>';return;}
+  const t=j.score;let bg,col;
+  if(j.label==='SB'){bg='#c9ecd5';col='#066a38';}else if(j.label==='B'){bg='#dff3e6';col='#087b42';}
+  else if(j.label==='SS'){bg='#f6c9c9';col='#a31f1f';}else if(j.label==='S'){bg='#fbe0e0';col='#c52b2b';}else{bg='#fff3cd';col='#8a6200';}
+  const ic={SB:'▲▲ ',B:'▲ ',SS:'▼▼ ',S:'▼ ',W:'● '}[j.label]||'';
+  el.innerHTML='<div style="background:'+bg+';color:'+col+';border-radius:10px;padding:10px 12px"><div style="font-size:16px;font-weight:700">'+ic+j.name+'</div><div style="font-size:11px">Score '+(t>0?'+':'')+t+' (range -6 to +6)</div></div>'+
+   '<div class="status" style="margin-top:6px">'+((j.why&&j.why.length)?j.why.join(' · '):'No clear points')+'</div>'+
+   (j.sent?'<div class="status">Last push sent: '+({SB:'STRONG BUY',B:'BUY',SS:'STRONG SELL',S:'SELL',W:'WAIT'}[j.sent]||j.sent)+'</div>':'');
+ }catch(e){}
 }
+sigRender();setInterval(sigRender,5000);
 async function askAI(){
  const b=document.getElementById('aiBtn'),o=document.getElementById('aiOut');
  b.textContent='Thinking…';o.textContent='';
@@ -669,7 +666,7 @@ function render(){
  const cd=curData();
  if(!cd)return;
  lvlRender(cd);
- moodRender(cd);sigRender();
+ moodRender(cd);
  checkBuildup(cd);
  const lateT=(cd.day&&cd.day.late)?cd.day.since:((cd.pcr_chg&&cd.pcr_chg.late)?cd.pcr_chg.since:null);
  if(lateT)setText('status',document.getElementById('status').textContent+' · Note: counting started '+lateT+' (service started after 09:15)');
@@ -1408,7 +1405,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/candles", "/ai") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1437,6 +1434,12 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.dumps(build_candles(m_)).encode()
             except Exception as exc:
                 body = json.dumps({"c": [], "err": str(exc)}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/signal":
+            body = json.dumps({k: sig_live[k] for k in ("name", "label", "score", "why", "spot", "ts", "sent", "err")}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/testpush":
+            body = json.dumps({"result": push_notify("NIFTY test", "Test push from your NIFTY dashboard. If you see this, alerts work.")}).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/ai":
             body = json.dumps(ai_analyse()).encode()
@@ -1654,6 +1657,127 @@ def _chain_spot_and_base():
     except Exception:
         pass
     return cs, base
+
+
+# ---------------- Signal (same rules as the screen) + phone push alerts ----------------
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()           # free push via the ntfy app
+TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()     # optional: Telegram bot
+TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+SIGNAL_GAP = int(os.environ.get("SIGNAL_GAP", "300"))           # at least this many seconds between pushes
+SIGNAL_NOTIFY_WAIT = os.environ.get("SIGNAL_NOTIFY_WAIT", "").strip() == "1"
+sig_live = {"name": None, "label": None, "score": None, "why": [], "spot": None, "ts": 0, "sent": None, "sent_ts": 0, "err": ""}
+
+
+def compute_signal():
+    cd = next(iter((sahi_part.get("data") or {}).values()), None)
+    if not cd:
+        return None
+    day, sc = cd.get("day"), cd.get("spot_chg")
+    if not day or day.get("ce") is None or sc is None:
+        return None
+    t, why = 0, []
+    pcr = cd.get("pcr")
+    if pcr is not None:
+        if pcr >= 1.1:
+            t += 1; why.append("PCR high")
+        elif pcr <= 0.8:
+            t -= 1; why.append("PCR low")
+    dp, dc = day.get("pe") or 0, day.get("ce") or 0
+    if dp > 0 and dp > dc * 1.2:
+        t += 1; why.append("Put OI adding more")
+    elif dc > 0 and dc > dp * 1.2:
+        t -= 1; why.append("Call OI adding more")
+    elif dc < 0 and dp >= 0:
+        t += 1; why.append("Call OI reducing")
+    elif dp < 0 and dc >= 0:
+        t -= 1; why.append("Put OI reducing")
+    pc = sc.get("pct")
+    if pc is not None:
+        if pc >= 0.15:
+            t += 1; why.append("Spot up")
+        elif pc <= -0.15:
+            t -= 1; why.append("Spot down")
+    tf = (cd.get("timeframes") or {}).get("15")
+    if tf and tf.get("ce") is not None:
+        d = (tf.get("pe") or 0) - (tf.get("ce") or 0)
+        if d > 0 and abs(d) > abs(tf.get("ce") or 0) * 0.2:
+            t += 1; why.append("15m: Put side stronger")
+        elif d < 0 and abs(d) > abs(tf.get("pe") or 0) * 0.2:
+            t -= 1; why.append("15m: Call side stronger")
+    try:
+        c5 = build_candles(5)
+        if c5["c"]:
+            lc, v = c5["c"][-1], c5["vwap"][-1]
+            if v is not None:
+                if lc[4] > v:
+                    t += 1; why.append("Spot above VWAP")
+                elif lc[4] < v:
+                    t -= 1; why.append("Spot below VWAP")
+            h = c5["hist"][-1]
+            if h is not None:
+                if h > 0:
+                    t += 1; why.append("MACD histogram positive")
+                elif h < 0:
+                    t -= 1; why.append("MACD histogram negative")
+    except Exception:
+        pass
+    if t >= 4:
+        label, name = "SB", "STRONG BUY side (CALL)"
+    elif t >= 2:
+        label, name = "B", "BUY side (CALL)"
+    elif t <= -4:
+        label, name = "SS", "STRONG SELL side (PUT)"
+    elif t <= -2:
+        label, name = "S", "SELL side (PUT)"
+    else:
+        label, name = "W", "WAIT"
+    return {"label": label, "name": name, "score": t, "why": why, "spot": cd.get("spot")}
+
+
+def push_notify(title, msg):
+    """Send a push to the phone. Returns text about what happened."""
+    import urllib.request
+    done = []
+    if NTFY_TOPIC:
+        try:
+            req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=msg.encode("utf-8"),
+                                         headers={"Title": title, "Priority": "high", "Tags": "chart_with_upwards_trend"})
+            urllib.request.urlopen(req, timeout=15).read()
+            done.append("ntfy ok")
+        except Exception as exc:
+            done.append(f"ntfy failed: {type(exc).__name__}")
+    if TG_TOKEN and TG_CHAT:
+        try:
+            body = json.dumps({"chat_id": TG_CHAT, "text": title + "\n" + msg}).encode()
+            req = urllib.request.Request(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", data=body,
+                                         headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=15).read()
+            done.append("telegram ok")
+        except Exception as exc:
+            done.append(f"telegram failed: {type(exc).__name__}")
+    return ", ".join(done) if done else "no channel set (add NTFY_TOPIC or TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID)"
+
+
+def signal_loop():
+    stable_label, stable_n = None, 0
+    while True:
+        try:
+            r = compute_signal()
+            if r:
+                sig_live.update(name=r["name"], label=r["label"], score=r["score"], why=r["why"], spot=r["spot"], ts=time.time(), err="")
+                if r["label"] == stable_label:
+                    stable_n += 1
+                else:
+                    stable_label, stable_n = r["label"], 1
+                want = r["label"] != sig_live["sent"] and (r["label"] != "W" or SIGNAL_NOTIFY_WAIT)
+                if (stable_n >= 3 and want and _market_hours() and time.time() - sig_live["sent_ts"] >= SIGNAL_GAP):
+                    sp = f"{r['spot']:,.1f}" if r.get("spot") else "-"
+                    msg = f"{r['name']}  (score {r['score']:+d})\nNIFTY {sp}\n" + " | ".join(r["why"])
+                    res = push_notify("NIFTY " + r["name"].split(" side")[0], msg)
+                    sig_live.update(sent=r["label"], sent_ts=time.time(), err=res)
+        except Exception as exc:
+            sig_live["err"] = f"{type(exc).__name__}: {exc}"[:200]
+        time.sleep(10)
 
 
 # ---------------- AI analysis (button only; needs ANTHROPIC_API_KEY) ----------------
@@ -1875,6 +1999,7 @@ def main():
     threading.Thread(target=keep_alive, daemon=True).start()
     threading.Thread(target=fast_spot_loop, daemon=True).start()
     threading.Thread(target=gift_loop, daemon=True).start()
+    threading.Thread(target=signal_loop, daemon=True).start()
     if DHAN_CLIENT_ID and DHAN_TOKEN:
         threading.Thread(target=dhan_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
@@ -1884,3 +2009,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
