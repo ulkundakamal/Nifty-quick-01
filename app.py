@@ -1741,11 +1741,16 @@ def push_notify(title, msg):
     if NTFY_TOPIC:
         try:
             req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=msg.encode("utf-8"),
-                                         headers={"Title": title, "Priority": "high", "Tags": "chart_with_upwards_trend"})
+                                         headers={"Title": title.encode("ascii", "ignore").decode() or "NIFTY", "Priority": "high", "Tags": "chart_with_upwards_trend", "User-Agent": "Mozilla/5.0 nifty-dashboard"})
             urllib.request.urlopen(req, timeout=15).read()
             done.append("ntfy ok")
         except Exception as exc:
-            done.append(f"ntfy failed: {type(exc).__name__}")
+            det = ""
+            try:
+                det = f" {exc.code} {exc.read().decode('utf-8','ignore')[:120]}"
+            except Exception:
+                det = " " + str(exc)[:120]
+            done.append(f"ntfy failed: {type(exc).__name__}{det}")
     if TG_TOKEN and TG_CHAT:
         try:
             body = json.dumps({"chat_id": TG_CHAT, "text": title + "\n" + msg}).encode()
@@ -2009,4 +2014,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
