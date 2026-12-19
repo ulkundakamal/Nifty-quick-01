@@ -444,18 +444,38 @@ function setupSw(){document.querySelectorAll('#swTabs button').forEach(function(
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupSw);else setupSw();
 let cM=5,cBusy=false,cLast=0;
 function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));cLast=0;renderCandles();}
+function cvFmt(v){return v>=1e7?(v/1e7).toFixed(2)+'Cr':v>=1e5?(v/1e5).toFixed(1)+'L':v>=1e3?(v/1e3).toFixed(0)+'K':String(Math.round(v));}
+function cvLots(v,lot){const l=v/(lot||1);return l>=1000?(l/1000).toFixed(1)+'k':String(Math.round(l));}
+function cvLine(j,i){const v=(j.v||[])[i],c=(j.c||[])[i];if(!v||!c)return '';const lot=j.lot||1,pc=v[0]>0?(v[1]/v[0]).toFixed(2):'—';
+ return '<span style="font-weight:700">'+hhmm(c[0])+'</span> · <span style="color:#c52b2b;font-weight:700">Call '+cvFmt(v[0])+' ('+Math.round(v[0]/lot).toLocaleString('en-IN')+' lots)</span> · <span style="color:#087b42;font-weight:700">Put '+cvFmt(v[1])+' ('+Math.round(v[1]/lot).toLocaleString('en-IN')+' lots)</span> · P/C '+pc;}
+function cvShow(i){const j=window.cJ,e=document.getElementById('cvInfo');if(!j||!j.v||!j.v[i])return;window.cvSel=j.v.length-1-i;if(e)e.innerHTML=cvLine(j,i);const hl=document.querySelectorAll('.cvhl');hl.forEach(function(r){r.setAttribute('stroke-opacity',r.getAttribute('data-i')==String(i)?'1':'0');});}
+function cvStrip(j,cs,W,pl,pr,bw,off){
+ const vs=j.v||[],lot=j.lot||1;let mx=0;vs.forEach(a=>{mx=Math.max(mx,a[0]||0,a[1]||0);});
+ if(!mx)return '<div class="status" style="margin-top:4px">Call / Put volume: collecting (builds while the server is running).</div>';
+ const VH=66,bh=44,b2=Math.max(2,bw*0.48);let g='',hl='';
+ let si=window.cvSel!=null?vs.length-1-window.cvSel:vs.length-1;if(si<0||si>=vs.length)si=vs.length-1;
+ vs.forEach((a,i)=>{const x=pl+bw*(i+off)+bw/2,hc=(a[0]||0)/mx*bh,hp=(a[1]||0)/mx*bh;
+  g+='<rect x="'+(x-b2).toFixed(1)+'" y="'+(VH-hc).toFixed(1)+'" width="'+b2.toFixed(1)+'" height="'+hc.toFixed(1)+'" fill="#c52b2b"/>'+
+     '<rect x="'+x.toFixed(1)+'" y="'+(VH-hp).toFixed(1)+'" width="'+b2.toFixed(1)+'" height="'+hp.toFixed(1)+'" fill="#087b42"/>';
+  if(a[0]>0)g+='<text transform="translate('+(x-b2/2+2.6).toFixed(1)+','+(VH-hc-2).toFixed(1)+') rotate(-90)" font-size="7" font-weight="700" fill="#c52b2b">'+cvLots(a[0],lot)+'</text>';
+  if(a[1]>0)g+='<text transform="translate('+(x+b2/2+2.6).toFixed(1)+','+(VH-hp-2).toFixed(1)+') rotate(-90)" font-size="7" font-weight="700" fill="#087b42">'+cvLots(a[1],lot)+'</text>';
+  hl+='<rect class="cvhl" data-i="'+i+'" x="'+(x-bw/2+0.5).toFixed(1)+'" y="0" width="'+(bw-1).toFixed(1)+'" height="'+VH+'" fill="none" stroke="#7a3bd1" stroke-width="1" stroke-dasharray="3 2" stroke-opacity="'+(i===si?1:0)+'"/>'+
+     '<rect x="'+(x-bw/2).toFixed(1)+'" y="0" width="'+bw.toFixed(1)+'" height="'+VH+'" fill="transparent" onclick="cvShow('+i+')"/>';});
+ return '<div class="status" style="margin-top:4px"><b>Volume in lots</b> <span style="color:#c52b2b">■ Call</span> <span style="color:#087b42">■ Put</span> <span style="color:#6f6878">(k = 1000 lots · tap a candle)</span></div>'+
+  '<svg viewBox="0 0 '+W+' '+VH+'" width="100%"><line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+VH+'" y2="'+VH+'" stroke="#e3e3e3"/>'+g+hl+'</svg><div class="status" id="cvInfo" style="min-height:14px">'+cvLine(j,si)+'</div>';
+}
 async function renderCandles(){
  const el=document.getElementById('candleChart'),mc=document.getElementById('macdChart');if(!el||cBusy)return;
  if(Date.now()-cLast<4000)return;cBusy=true;cLast=Date.now();
  try{
   const r=await fetch('/candles?m='+cM,{cache:'no-store'});if(!r.ok){cBusy=false;return;}
-  const j=await r.json(),cs=j.c||[];window.cJ=j;
+  const j=await r.json();const NC=20;['c','v','vwap','macd','sig','hist'].forEach(function(k){if(j[k])j[k]=j[k].slice(-NC);});const cs=j.c||[];window.cJ=j;
   if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';mc.innerHTML='';cBusy=false;return;}
   const W=340,H=170,pl=40,pr=6,pt=8,pb=20,vw=j.vwap||[];
   let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
   vw.forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}});
   if(hi-lo<1){hi+=0.5;lo-=0.5;}
-  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),SL=Math.max(cs.length,40),off=SL-cs.length,bw=(W-pl-pr)/SL,w=Math.max(2,bw*0.6);
+  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),SL=Math.max(cs.length,20),off=SL-cs.length,bw=(W-pl-pr)/SL,w=Math.max(2,bw*0.6);
   let g='',pts=[];
   cs.forEach((c,i)=>{const x=pl+bw*(i+off)+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b',yo=y(c[1]),yc=y(c[4]);
    g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+y(c[2]).toFixed(1)+'" y2="'+y(c[3]).toFixed(1)+'" stroke="'+col+'"/>'+
@@ -465,6 +485,7 @@ async function renderCandles(){
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%">'+g+(pts.length>1?'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#7a3bd1" stroke-width="1.8"/>':'')+
    '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(1)+'</text><text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(1)+'</text>'+
    '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(cs[0][0])+'</text><text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
+   cvStrip(j,cs,W,pl,pr,bw,off)+
    '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+(lv!=null?' · <span style="color:#7a3bd1;font-weight:700">VWAP '+lv.toFixed(1)+'</span>':'')+'</div>';
   const mm=j.macd||[],sg=j.sig||[],hs=j.hist||[];
   if(hs.filter(v=>v!=null).length<2){mc.innerHTML='<div class="status" style="margin-top:6px"><b>MACD</b> (12, 26, 9) — collecting: needs at least 3 candles, now '+(j.n||0)+'.</div>';cBusy=false;return;}
@@ -1222,15 +1243,23 @@ def process_chain(chain, key, now):
         ltv = st.get("last_tv")
         dv = (tv_now - ltv) if (ltv is not None and tv_now >= ltv) else 0
         st["last_tv"] = tv_now
+        cv_now = sum((r.get("ce_vol") or 0) for r in ordered)
+        pv_now = sum((r.get("pe_vol") or 0) for r in ordered)
+        lcv, lpv = st.get("last_cv"), st.get("last_pv")
+        dcv = (cv_now - lcv) if (lcv is not None and cv_now >= lcv) else 0
+        dpv = (pv_now - lpv) if (lpv is not None and pv_now >= lpv) else 0
+        st["last_cv"], st["last_pv"] = cv_now, pv_now
         if c1 and c1[-1][0] == tm:
             c1[-1][2] = max(c1[-1][2], spot)
             c1[-1][3] = min(c1[-1][3], spot)
             c1[-1][4] = spot
-            if len(c1[-1]) < 6:
+            while len(c1[-1]) < 8:
                 c1[-1].append(0)
             c1[-1][5] += dv
+            c1[-1][6] += dcv
+            c1[-1][7] += dpv
         else:
-            c1.append([tm, spot, spot, spot, spot, dv])
+            c1.append([tm, spot, spot, spot, spot, dv, dcv, dpv])
             del c1[:-4000]
     spot_chg = None
     if spot:
@@ -1351,6 +1380,8 @@ def build_candles(m):
     for r in c1:
         t = r[0]
         vol = r[5] if len(r) > 5 else 0
+        cvol = r[6] if len(r) > 7 else 0
+        pvol = r[7] if len(r) > 7 else 0
         day0 = (t + IST_MS) // 86400000 * 86400000 - IST_MS
         mm_ = (t - day0) // 60000
         if mm_ < 555 or mm_ > 930:          # only the 09:15-15:30 session (no pre-open noise)
@@ -1364,9 +1395,9 @@ def build_candles(m):
             b = t // (m * 60000) * (m * 60000)
         if out and out[-1][0] == b:
             o = out[-1]
-            o[2] = max(o[2], r[2]); o[3] = min(o[3], r[3]); o[4] = r[4]; o[5] += vol
+            o[2] = max(o[2], r[2]); o[3] = min(o[3], r[3]); o[4] = r[4]; o[5] += vol; o[6] += cvol; o[7] += pvol
         else:
-            out.append([b, r[1], r[2], r[3], r[4], vol])
+            out.append([b, r[1], r[2], r[3], r[4], vol, cvol, pvol])
     vwap = []
     cur_day, pv, vv, ps, pn = None, 0.0, 0.0, 0.0, 0
     for c in out:
@@ -1395,7 +1426,7 @@ def build_candles(m):
     hist = [(macd[i] - sig[i]) if (macd[i] is not None and sig[i] is not None) else None for i in range(len(closes))]
     n = 60
     rd = lambda a: [None if x is None else round(x, 2) for x in a[-n:]]
-    return {"c": [[c[0], c[1], c[2], c[3], c[4]] for c in out[-n:]], "vwap": vwap[-n:],
+    return {"c": [[c[0], c[1], c[2], c[3], c[4]] for c in out[-n:]], "v": [[c[6], c[7]] for c in out[-n:]], "lot": LOT_SIZE, "vwap": vwap[-n:],
             "macd": rd(macd), "sig": rd(sig), "hist": rd(hist), "n": len(out)}
 
 
@@ -1673,6 +1704,7 @@ def _chain_spot_and_base():
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()           # free push via the ntfy app
 TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()     # optional: Telegram bot
 TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+LOT_SIZE = max(1, int(os.environ.get("LOT_SIZE", "65")))          # Nifty lot size, used to show volume in lots
 SIGNAL_GAP = int(os.environ.get("SIGNAL_GAP", "180"))           # at least this many seconds between pushes
 SIGNAL_NOTIFY_WAIT = os.environ.get("SIGNAL_NOTIFY_WAIT", "").strip() == "1"
 sig_live = {"name": None, "label": None, "score": None, "why": [], "spot": None, "ts": 0, "sent": None, "sent_ts": 0, "err": ""}
@@ -2024,4 +2056,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
