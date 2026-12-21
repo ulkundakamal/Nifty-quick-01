@@ -238,6 +238,11 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(<span id="swW">today</span> · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
 <div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="2" class="active">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button><button data-w="day">Day</button></div><div id="nearGrid"><div class="status">—</div></div></div>
 </section>
+<section class="panel" id="pCan"><h2>Live Candles <span class="status">(spot)</span></h2>
+<div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
+<div id="candleChart"></div>
+<div id="macdChart"></div>
+</section>
 <section class="panel" id="pChg"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
 <button data-t="2" class="active" onclick="choose(2)">2m</button>
@@ -268,11 +273,6 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section class="panel" style="display:none"><h2>OI by Strike (ATM ± 7)</h2>
 <div id="barChart"></div>
 <div class="status"><span class="red">■ Call OI</span> &nbsp; <span class="green">■ Put OI</span></div>
-</section>
-<section class="panel"><h2>Live Candles <span class="status">(spot)</span></h2>
-<div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
-<div id="candleChart"></div>
-<div id="macdChart"></div>
 </section>
 <section class="panel" id="oldAlert" style="display:none"><h2>Alert</h2>
 <div class="alertrow">
@@ -783,7 +783,7 @@ function setupFold(){
   const ar=document.createElement('span');ar.style.cssText='float:right;font-size:13px;opacity:.7';
   h.appendChild(ar);h.style.cursor='pointer';h.style.userSelect='none';
   const apply=function(shut){sec.classList.toggle('cl',shut);ar.textContent=shut?'\u25B6':'\u25BC';};
-  let shut=false;try{shut=localStorage.getItem(key)==='1';}catch(e){}
+  let shut=(key==='c_pCan');try{const q=localStorage.getItem(key);if(q!==null)shut=(q==='1');}catch(e){}
   apply(shut);
   h.addEventListener('click',function(){shut=!shut;apply(shut);try{localStorage.setItem(key,shut?'1':'0');}catch(e){}});
  });
