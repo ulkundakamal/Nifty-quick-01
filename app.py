@@ -239,7 +239,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="2" class="active">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button><button data-w="day">Day</button></div><div id="nearGrid"><div class="status">—</div></div></div>
 </section>
 <section class="panel" id="pCan"><h2>Live Candles <span class="status">(spot)</span></h2>
-<div class="tabs tf" id="cTf"><button data-m="1" onclick="pickC(1)">1m</button><button data-m="5" class="active" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
+<div class="tabs tf" id="cTf"><button data-m="1" class="active" onclick="pickC(1)">1m</button><button data-m="5" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
 <div id="candleChart"></div>
 <div id="macdChart"></div>
 </section>
@@ -433,7 +433,7 @@ setInterval(fastSpot,1500);
 async function gift(){
  try{const r=await fetch('/gift',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   const v=document.getElementById('giftV'),c=document.getElementById('giftC'),b=document.getElementById('giftBox');
-  if(!j.last||Date.now()/1000-j.ts>120){v.textContent='\u2014';v.style.color='';c.textContent='';b.style.borderColor='#b9ad8c';return;}
+  if(!j.last||Date.now()/1000-j.ts>120){v.textContent='\u2014';v.style.color='';c.style.color='#6b6358';c.textContent=(j.err||'waiting').slice(0,45);b.style.borderColor='#b9ad8c';return;}
   const d=j.chg||0,col=d>0?'#0b7a3b':(d<0?'#b3261e':'#6b6358'),sg=d>0?'+':'';
   v.textContent=j.last.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});v.style.color=col;b.style.borderColor=col;
   c.style.color=col;c.textContent=(d>0?'\u25B2 ':(d<0?'\u25BC ':''))+sg+d.toFixed(1)+(j.pct==null?'':' ('+sg+j.pct.toFixed(2)+'%)');}catch(e){}
@@ -442,7 +442,7 @@ gift();setInterval(gift,5000);
 let swT='2';
 function setupSw(){document.querySelectorAll('#swTabs button').forEach(function(b){b.onclick=function(){swT=b.getAttribute('data-w');document.querySelectorAll('#swTabs button').forEach(function(x){x.className=(x===b)?'active':'';});if(latest)render();};});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupSw);else setupSw();
-let cM=5,cBusy=false,cLast=0;
+let cM=1,cBusy=false,cLast=0;
 function pickC(m){cM=m;document.querySelectorAll('#cTf button').forEach(b=>b.classList.toggle('active',+b.dataset.m===m));cLast=0;renderCandles();}
 function cvFmt(v){return v>=1e7?(v/1e7).toFixed(2)+'Cr':v>=1e5?(v/1e5).toFixed(1)+'L':v>=1e3?(v/1e3).toFixed(0)+'K':String(Math.round(v));}
 function cvLots(v,lot){const l=v/(lot||1);return l>=1000?(l/1000).toFixed(1)+'k':String(Math.round(l));}
@@ -1978,7 +1978,7 @@ def gift_loop():
     warmed = 0.0
     while True:
         try:
-            if not GIFT_URL and time.time() - warmed > 600:
+            if not GIFT_URL and time.time() - warmed > 300:
                 op.open(urllib.request.Request(NSE_HOME, headers=hdr), timeout=10).read(2000)
                 warmed = time.time()
             url = GIFT_URL or NSE_GIFT
