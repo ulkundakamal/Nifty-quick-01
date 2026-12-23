@@ -452,17 +452,18 @@ function cvShow(i){const j=window.cJ,e=document.getElementById('cvInfo');if(!j||
 function cvStrip(j,cs,W,pl,pr,bw,off){
  const vs=j.v||[],lot=j.lot||1;let mx=0;vs.forEach(a=>{mx=Math.max(mx,a[0]||0,a[1]||0);});
  if(!mx)return '<div class="status" style="margin-top:4px">Call / Put volume: collecting (builds while the server is running).</div>';
- const VH=66,bh=44,b2=Math.max(2,bw*0.48);let g='',hl='';
+ const PH=130,Z=PH/2,bh=Z-22,w=Math.max(2,bw*0.72);let g='',hl='';
  let si=window.cvSel!=null?vs.length-1-window.cvSel:vs.length-1;if(si<0||si>=vs.length)si=vs.length-1;
  vs.forEach((a,i)=>{const x=pl+bw*(i+off)+bw/2,hc=(a[0]||0)/mx*bh,hp=(a[1]||0)/mx*bh;
-  g+='<rect x="'+(x-b2).toFixed(1)+'" y="'+(VH-hc).toFixed(1)+'" width="'+b2.toFixed(1)+'" height="'+hc.toFixed(1)+'" fill="#c52b2b"/>'+
-     '<rect x="'+x.toFixed(1)+'" y="'+(VH-hp).toFixed(1)+'" width="'+b2.toFixed(1)+'" height="'+hp.toFixed(1)+'" fill="#087b42"/>';
-  if(a[0]>0)g+='<text transform="translate('+(x-b2/2+2.6).toFixed(1)+','+(VH-hc-2).toFixed(1)+') rotate(-90)" font-size="7" font-weight="700" fill="#c52b2b">'+cvLots(a[0],lot)+'</text>';
-  if(a[1]>0)g+='<text transform="translate('+(x+b2/2+2.6).toFixed(1)+','+(VH-hp-2).toFixed(1)+') rotate(-90)" font-size="7" font-weight="700" fill="#087b42">'+cvLots(a[1],lot)+'</text>';
-  hl+='<rect class="cvhl" data-i="'+i+'" x="'+(x-bw/2+0.5).toFixed(1)+'" y="0" width="'+(bw-1).toFixed(1)+'" height="'+VH+'" fill="none" stroke="#7a3bd1" stroke-width="1" stroke-dasharray="3 2" stroke-opacity="'+(i===si?1:0)+'"/>'+
-     '<rect x="'+(x-bw/2).toFixed(1)+'" y="0" width="'+bw.toFixed(1)+'" height="'+VH+'" fill="transparent" onclick="cvShow('+i+')"/>';});
+  g+='<rect x="'+(x-w/2).toFixed(1)+'" y="'+(Z-hc).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+hc.toFixed(1)+'" fill="#c52b2b"/>'+
+     '<rect x="'+(x-w/2).toFixed(1)+'" y="'+Z+'" width="'+w.toFixed(1)+'" height="'+hp.toFixed(1)+'" fill="#087b42"/>';
+  if(a[0]>0)g+='<text transform="translate('+(x+2.6).toFixed(1)+','+(Z-hc-2).toFixed(1)+') rotate(-90)" font-size="7" font-weight="700" fill="#c52b2b">'+cvLots(a[0],lot)+'</text>';
+  if(a[1]>0)g+='<text transform="translate('+(x+2.6).toFixed(1)+','+(Z+hp+2).toFixed(1)+') rotate(-90)" text-anchor="end" font-size="7" font-weight="700" fill="#087b42">'+cvLots(a[1],lot)+'</text>';
+  hl+='<rect class="cvhl" data-i="'+i+'" x="'+(x-bw/2+0.5).toFixed(1)+'" y="0" width="'+(bw-1).toFixed(1)+'" height="'+PH+'" fill="none" stroke="#7a3bd1" stroke-width="1" stroke-dasharray="3 2" stroke-opacity="'+(i===si?1:0)+'"/>'+
+     '<rect x="'+(x-bw/2).toFixed(1)+'" y="0" width="'+bw.toFixed(1)+'" height="'+PH+'" fill="transparent" onclick="cvShow('+i+')"/>';});
  return '<div class="status" style="margin-top:4px"><b>Volume in lots</b> <span style="color:#c52b2b">■ Call</span> <span style="color:#087b42">■ Put</span> <span style="color:#6f6878">(k = 1000 lots · tap a candle)</span></div>'+
-  '<svg viewBox="0 0 '+W+' '+VH+'" width="100%"><line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+VH+'" y2="'+VH+'" stroke="#e3e3e3"/>'+g+hl+'</svg><div class="status" id="cvInfo" style="min-height:14px">'+cvLine(j,si)+'</div>';
+  '<svg viewBox="0 0 '+W+' '+PH+'" width="100%"><line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Z+'" y2="'+Z+'" stroke="#c9c9c9"/>'+g+hl+
+  '<text x="'+(W-pr+4)+'" y="12" font-size="10" fill="#6f6878">Call</text><text x="'+(W-pr+4)+'" y="'+(PH-4)+'" font-size="10" fill="#6f6878">Put</text></svg><div class="status" id="cvInfo" style="min-height:14px">'+cvLine(j,si)+'</div>';
 }
 async function renderCandles(){
  const el=document.getElementById('candleChart'),mc=document.getElementById('macdChart');if(!el||cBusy)return;
@@ -471,21 +472,25 @@ async function renderCandles(){
   const r=await fetch('/candles?m='+cM,{cache:'no-store'});if(!r.ok){cBusy=false;return;}
   const j=await r.json();const NC=20;['c','v','vwap','macd','sig','hist'].forEach(function(k){if(j[k])j[k]=j[k].slice(-NC);});const cs=j.c||[];window.cJ=j;
   if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';mc.innerHTML='';cBusy=false;return;}
-  const W=340,H=170,pl=40,pr=6,pt=8,pb=20,vw=j.vwap||[];
+  const W=340,H=240,pl=6,pr=52,pt=8,pb=20,vw=j.vwap||[];
   let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
-  vw.forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}});
   if(hi-lo<1){hi+=0.5;lo-=0.5;}
-  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),SL=Math.max(cs.length,20),off=SL-cs.length,bw=(W-pl-pr)/SL,w=Math.max(2,bw*0.6);
+  {const pd=(hi-lo)*0.06;hi+=pd;lo-=pd;}
+  const y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo)),SL=Math.max(cs.length,20),off=SL-cs.length,bw=(W-pl-pr)/SL,w=Math.max(2,bw*0.72);
   let g='',pts=[];
   cs.forEach((c,i)=>{const x=pl+bw*(i+off)+bw/2,up=c[4]>=c[1],col=up?'#087b42':'#c52b2b',yo=y(c[1]),yc=y(c[4]);
    g+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+y(c[2]).toFixed(1)+'" y2="'+y(c[3]).toFixed(1)+'" stroke="'+col+'"/>'+
       '<rect x="'+(x-w/2).toFixed(1)+'" y="'+Math.min(yo,yc).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(1,Math.abs(yo-yc)).toFixed(1)+'" fill="'+col+'"/>';
-   if(vw[i]!=null)pts.push(x.toFixed(1)+','+y(vw[i]).toFixed(1));});
+   if(vw[i]!=null&&vw[i]>=lo&&vw[i]<=hi)pts.push(x.toFixed(1)+','+y(vw[i]).toFixed(1));});
   const last=cs[cs.length-1],lv=vw[vw.length-1];
-  el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%">'+g+(pts.length>1?'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#7a3bd1" stroke-width="1.8"/>':'')+
-   '<text x="2" y="'+(pt+8)+'" font-size="8" fill="#6f6878">'+hi.toFixed(1)+'</text><text x="2" y="'+(H-pb)+'" font-size="8" fill="#6f6878">'+lo.toFixed(1)+'</text>'+
+  let ax='';for(let k=0;k<=4;k++){const pv=lo+(hi-lo)*k/4,yy=y(pv);ax+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="#eceff1"/><text x="'+(W-pr+4)+'" y="'+(yy+3).toFixed(1)+'" font-size="9" fill="#6f6878">'+pv.toFixed(1)+'</text>';}
+  const lcol=last[4]>=last[1]?'#087b42':'#c52b2b',ly=y(last[4]);
+  const tag='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly.toFixed(1)+'" y2="'+ly.toFixed(1)+'" stroke="'+lcol+'" stroke-dasharray="3 3" stroke-width="0.8"/><rect x="'+(W-pr+1)+'" y="'+(ly-8).toFixed(1)+'" width="'+(pr-2)+'" height="16" rx="3" fill="'+lcol+'"/><text x="'+(W-pr/2).toFixed(1)+'" y="'+(ly+3.5).toFixed(1)+'" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">'+last[4].toFixed(1)+'</text>';
+  let sc=0,sp=0;(j.v||[]).forEach(function(q){sc+=q[0]||0;sp+=q[1]||0;});
+  const st=sc+sp,cpb=st>0?'<div style="display:flex;height:20px;border-radius:4px;overflow:hidden;font-size:11px;font-weight:700;color:#fff;margin:4px 0"><div style="background:#c52b2b;width:'+(sc/st*100).toFixed(1)+'%;padding:2px 6px;white-space:nowrap;overflow:hidden">C '+cvFmt(sc)+' '+Math.round(sc/st*100)+'%</div><div style="background:#087b42;flex:1;padding:2px 6px;text-align:right;white-space:nowrap;overflow:hidden">P '+cvFmt(sp)+' '+Math.round(sp/st*100)+'%</div></div>':'';
+  el.innerHTML=cpb+cvStrip(j,cs,W,pl,pr,bw,off)+'<svg viewBox="0 0 '+W+' '+H+'" width="100%">'+ax+g+(pts.length>1?'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#7a3bd1" stroke-width="1.8"/>':'')+tag+
    '<text x="'+pl+'" y="'+(H-6)+'" font-size="8" fill="#6f6878">'+hhmm(cs[0][0])+'</text><text x="'+(W-pr)+'" y="'+(H-6)+'" font-size="8" text-anchor="end" fill="#6f6878">'+hhmm(last[0])+'</text></svg>'+
-   cvStrip(j,cs,W,pl,pr,bw,off)+
+
    '<div class="status">O '+last[1].toFixed(1)+' · H '+last[2].toFixed(1)+' · L '+last[3].toFixed(1)+' · C '+last[4].toFixed(1)+(lv!=null?' · <span style="color:#7a3bd1;font-weight:700">VWAP '+lv.toFixed(1)+'</span>':'')+'</div>';
   const mm=j.macd||[],sg=j.sig||[],hs=j.hist||[];
   if(hs.filter(v=>v!=null).length<2){mc.innerHTML='<div class="status" style="margin-top:6px"><b>MACD</b> (12, 26, 9) — collecting: needs at least 3 candles, now '+(j.n||0)+'.</div>';cBusy=false;return;}
