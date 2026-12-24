@@ -105,13 +105,6 @@ main{max-width:900px;margin:auto;padding:14px}
 #stocksMain{display:none;padding:10px}
 .stchip{flex:0 0 auto;border:1px solid #cdbfe0;background:#fff;color:#3b1b6b;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700}
 .stchip.on{border-color:#7a3bd1;background:#e9ddf7}
-body.intra #niftyMain{display:flex!important;flex-direction:column}
-body.intra #niftyMain>*{order:9}
-body.intra #topPanel{order:1}
-body.intra #sigPanel{order:2}
-body.intra #pQuick{order:3}
-body.intra #pCan{order:4}
-body.intra #pSw{order:5}
 body.intra #pTod,body.intra #pChg,body.intra #pStr,body.intra #pPvb,body.intra #pHeat{display:none!important}
 #pQuick{display:none}
 body.intra #pQuick{display:block}
@@ -225,7 +218,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </style>
 </head>
 <body>
-<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="display:flex;gap:6px;margin-top:9px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdI" onclick="setMode('intra')">Intraday</button><button id="mdS" onclick="setMode('stocks')">Stocks</button></div></header>
+<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="display:flex;gap:6px;margin-top:9px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdS" onclick="setMode('stocks')">Intraday</button><button id="mdI" onclick="setMode('intra')">Quick</button></div></header>
 <div id="navBar"><button onclick="navGo('top')">Top</button><button onclick="navGo('sigPanel')">Signal</button><button onclick="navGo('pTod')">Today OI</button><button onclick="navGo('pSw')">Strike-wise</button><button onclick="navGo('pCan')">Candles</button><button onclick="navGo('pHeat')">Heatmap</button><button onclick="navGo('pChg')">Change OI</button><button onclick="navGo('pStr')">Strikes</button><button onclick="navGo('pPvb')">Price/Vol</button></div>
 <main id="niftyMain">
 <div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
@@ -249,6 +242,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section class="panel" id="sigPanel"><h2 onclick="sigTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Signal <span class="status">(hint from the numbers, not advice)</span></span><span id="sigA" style="font-size:14px">▼</span></h2>
 <div id="sigBox"><div class="status">Waiting for market data\u2026</div></div>
 </section>
+<section class="panel" id="pQuick"><div id="qkBox"></div></section>
 <section class="panel dayp" id="pTod"><h2>Today's OI Change <span class="status">(+ added, − reduced · all strikes)</span></h2>
 <div class="summary">
 <div class="sum"><div class="label red">CALL OI ADDED / REDUCED</div><div class="value red"><span id="dayCe">—</span> <span class="pctsm" id="dayCePct"></span></div><div id="dayCeTop" class="red"></div></div>
@@ -258,7 +252,6 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(<span id="swW">today</span> · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
 <div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="2" class="active">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button><button data-w="day">Day</button></div><div id="nearGrid"><div class="status">—</div></div></div>
 </section>
-<section class="panel" id="pQuick"><div id="qkBox"></div></section>
 <section class="panel" id="pCan"><h2>Live Candles <span class="status">(spot)</span></h2>
 <div class="tabs tf" id="cTf"><button data-m="1" class="active" onclick="pickC(1)">1m</button><button data-m="5" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
 <div id="candleChart"></div>
@@ -325,6 +318,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </main>
 <section id="stocksMain">
 <div class="panel" style="padding:10px">
+<div style="font-size:16px;font-weight:700;margin-bottom:6px">Intraday <span class="status">Nifty 50 stocks</span></div>
 <div id="stBar"></div>
 <div id="stFt" style="display:flex;gap:6px;overflow-x:auto;white-space:nowrap;margin:8px 0 6px"></div>
 <div id="stDyw" style="display:none;gap:6px;margin-bottom:6px;font-size:12px;color:#6f6878;align-items:center">Cross within <span id="stDy" style="display:flex;gap:4px"></span></div>
@@ -905,9 +899,14 @@ function stDraw(){
  if(fs===7)a=a.filter(function(r){return r[10]==='S'&&r[11]!=null&&r[11]<days;}).sort(function(x,y){return x[11]-y[11];});
  let rh='';
  if(!a.length)rh='<div class="status" style="padding:10px">'+(all.length?'No stock matches right now':'Collecting stock prices\u2026')+'</div>';
- a.forEach(function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
+const hd=function(t,n){return '<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">'+t+' ('+n+')</div>';};
+ const rowH=function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
   if(r[10]&&r[11]!=null&&r[11]<5){const bg=r[10]==='B'?'#dff2e6':'#fbe0e0',tx=r[10]==='B'?'#087b42':'#c52b2b';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(r[10]==='B'?'Bullish':'Bearish')+' cross '+(r[11]===0?'today':r[11]+'d ago')+'</span>';}
-  rh+='<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div><div style="text-align:right">'+r[1].toFixed(1)+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div><div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div></div>';});
+  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div><div style="text-align:right">'+r[1].toFixed(1)+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div><div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div></div>';};
+ if(fs===0&&a.length){const tb=a.filter(function(r){return r[10]==='B'&&r[11]===0;}),ts=a.filter(function(r){return r[10]==='S'&&r[11]===0;});
+  rh='';if(tb.length||ts.length){rh+=hd('Crossed today \u2013 Bullish EMA 9/20',tb.length);tb.forEach(function(r){rh+=rowH(r);});rh+=hd('Crossed today \u2013 Bearish EMA 9/20',ts.length);ts.forEach(function(r){rh+=rowH(r);});rh+=hd('All stocks',a.length);}
+  a.forEach(function(r){rh+=rowH(r);});}
+ else a.forEach(function(r){rh+=rowH(r);});
  document.getElementById('stRows').innerHTML=rh;
  const s=window.stSel?all.find(function(r){return r[0]===window.stSel;}):null,dt=document.getElementById('stDet');
  if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
