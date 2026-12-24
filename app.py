@@ -99,6 +99,15 @@ body{margin:0;background:#f6f5fa;color:#171323;font:15px Arial,sans-serif}
 header{background:linear-gradient(120deg,#26004d,#5b16a8);color:white;padding:18px 16px}
 h1{font-size:23px;margin:0}.sub{opacity:.8;font-size:12px;margin-top:5px}
 main{max-width:900px;margin:auto;padding:14px}
+.panel{scroll-margin-top:50px}
+#modeSw button{border:1px solid #cdbfe0;background:transparent;color:#fff;border-radius:14px;padding:5px 13px;font-size:13px;font-weight:700}
+#modeSw button.on{background:#fff;color:#3b1b6b}
+#stocksMain{display:none;padding:10px}
+.stchip{flex:0 0 auto;border:1px solid #cdbfe0;background:#fff;color:#3b1b6b;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700}
+.stchip.on{border-color:#7a3bd1;background:#e9ddf7}
+#navBar{position:sticky;top:0;z-index:20;background:#f6f2fa;border-bottom:1px solid #e0d8ea;padding:7px 8px;display:flex;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+#navBar button{flex:0 0 auto;border:1px solid #cdbfe0;background:#fff;color:#3b1b6b;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700}
+#navBar button:active{background:#e9ddf7}
 .panel{background:white;border:1px solid #e7e2ed;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #24103a0a}
 .top{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .label{font-size:12px;color:#716b7b}.value{font-size:23px;font-weight:700;margin-top:5px}
@@ -206,8 +215,9 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </style>
 </head>
 <body>
-<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div></header>
-<main>
+<header style="position:relative"><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="position:absolute;right:12px;top:14px;display:flex;gap:6px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdS" onclick="setMode('stocks')">Stocks</button></div></header>
+<div id="navBar"><button onclick="navGo('top')">Top</button><button onclick="navGo('sigPanel')">Signal</button><button onclick="navGo('pTod')">Today OI</button><button onclick="navGo('pSw')">Strike-wise</button><button onclick="navGo('pCan')">Candles</button><button onclick="navGo('pHeat')">Heatmap</button><button onclick="navGo('pChg')">Change OI</button><button onclick="navGo('pStr')">Strikes</button><button onclick="navGo('pPvb')">Price/Vol</button></div>
+<main id="niftyMain">
 <div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
 <div id="alertBox"></div>
 <section class="panel" id="topPanel">
@@ -243,6 +253,12 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="candleChart"></div>
 <div id="macdChart"></div>
 </section>
+<section class="panel" id="pHeat"><h2>Nifty 50 Heatmap <span class="status">(by % change)</span></h2>
+<div id="heatBar"></div>
+<div id="heatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px"></div>
+<div id="heatDet"></div>
+<div id="heatMv"></div>
+</section>
 <section class="panel" id="pChg"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
 <button data-t="2" class="active" onclick="choose(2)">2m</button>
@@ -258,13 +274,13 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="sum"><div class="label red">CALL OI CHANGE (ALL STRIKES)</div><div class="value red" id="callDelta">—</div></div>
 <div class="sum"><div class="label green">PUT OI CHANGE (ALL STRIKES)</div><div class="value green" id="putDelta">—</div></div>
 </div></section>
-<section class="panel"><h2>Strikes (5 below ATM to 6 above)</h2>
+<section class="panel" id="pStr"><h2>Strikes (5 below ATM to 6 above)</h2>
 <div class="status" style="margin-bottom:6px">Max Pain: <b id="maxPain">—</b> · <span class="red">Resistance</span> = high Call OI at/above ATM · <span class="green">Support</span> = high Put OI at/below ATM</div>
 <div class="tablewrap"><table><thead><tr>
 <th>CE OI</th><th>CE Δ OI</th><th>STRIKE</th><th>PE Δ OI</th><th>PE OI</th>
 </tr></thead><tbody id="rows"><tr><td colspan="5">Waiting for data…</td></tr></tbody></table></div>
 </section>
-<section class="panel"><h2>Price · Volume · Build-up <span class="status" id="puLab">(vs previous close)</span></h2>
+<section class="panel" id="pPvb"><h2>Price · Volume · Build-up <span class="status" id="puLab">(vs previous close)</span></h2>
 <div class="tabs pu" id="puTabs"><button data-p="2">2m</button><button data-p="5">5m</button><button data-p="15">15m</button><button data-p="30">30m</button><button data-p="60">1h</button><button data-p="120">2h</button><button data-p="day">Day</button></div>
 <div id="priceMsg" class="status"></div>
 <div class="status" style="margin-bottom:4px">Long Build-up = price↑ OI↑ · Short Build-up = price↓ OI↑ · Short Covering = price↑ OI↓ · Long Unwinding = price↓ OI↓. Indicative only.</div>
@@ -296,6 +312,17 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section class="panel status" id="status">Connecting to SAHI…</section>
 <div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
 </main>
+<section id="stocksMain">
+<div class="panel" style="padding:10px">
+<div id="stBar"></div>
+<div id="stFt" style="display:flex;gap:6px;overflow-x:auto;white-space:nowrap;margin:8px 0 6px"></div>
+<div id="stDyw" style="display:none;gap:6px;margin-bottom:6px;font-size:12px;color:#6f6878;align-items:center">Cross within <span id="stDy" style="display:flex;gap:4px"></span></div>
+<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:11px;color:#6f6878;padding:0 6px 4px"><span>Stock</span><span style="text-align:right">Price</span><span style="text-align:right">Day range</span></div>
+<div id="stRows"></div>
+<div id="stDet"></div>
+<div id="stNote" class="status" style="margin-top:8px"></div>
+</div>
+</section>
 <script>
 function mTog(k){var e=document.getElementById('m_'+k);e.classList.toggle('shut');try{localStorage.setItem('m_'+k,e.classList.contains('shut')?'0':'1')}catch(x){}}
 try{['spot','pcr'].forEach(function(k){if(localStorage.getItem('m_'+k)==='0')document.addEventListener('DOMContentLoaded',function(){document.getElementById('m_'+k).classList.add('shut')})})}catch(e){}
@@ -794,6 +821,84 @@ function setupFold(){
  });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupFold);else setupFold();
+function hEsc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function hShade(p){if(p==null)return '#9a948a';const a=Math.min(1,Math.abs(p)/1.5),b=p>=0?[8,123,66]:[197,43,43];return 'rgba('+b[0]+','+b[1]+','+b[2]+','+(0.4+a*0.6).toFixed(2)+')';}
+window.heatSel=null;window.heatRows=[];
+function heatPick(sym){window.heatSel=(window.heatSel===sym?null:sym);heatDraw();}
+function heatDraw(){
+ const rows=window.heatRows.slice(),g=document.getElementById('heatGrid'),bar=document.getElementById('heatBar'),dt=document.getElementById('heatDet'),mv=document.getElementById('heatMv');if(!g)return;
+ if(!rows.length){g.innerHTML='';bar.innerHTML='<div class="status">'+(window.heatErr?hEsc(window.heatErr):'Collecting stock prices\u2026')+'</div>';dt.innerHTML='';mv.innerHTML='';return;}
+ rows.sort(function(a,b){return (b[3]==null?-99:b[3])-(a[3]==null?-99:a[3]);});
+ let up=0,dn=0;rows.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
+ bar.innerHTML='<div style="display:flex;height:24px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up/tot*100).toFixed(1)+'%;padding:4px 8px;white-space:nowrap;overflow:hidden">Up '+up+'</div><div style="background:#c52b2b;flex:1;padding:4px 8px;text-align:right;white-space:nowrap;overflow:hidden">Down '+dn+'</div></div>';
+ let h='';rows.forEach(function(r){const sel=window.heatSel===r[0];
+  h+='<div onclick="heatPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="cursor:pointer;background:'+hShade(r[3])+';border:2px solid '+(sel?'#7a3bd1':'transparent')+';border-radius:6px;padding:6px 2px;text-align:center;color:#fff;min-width:0"><div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+hEsc(r[0])+'</div><div style="font-size:12px">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</div></div>';});
+ g.innerHTML=h;
+ const s=window.heatSel?rows.find(function(r){return r[0]===window.heatSel;}):null;
+ if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
+  dt.innerHTML='<div style="background:#f4f1f8;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">'+hEsc(s[0])+'</b><b style="font-size:18px;color:'+c+'">'+s[1].toFixed(2)+'</b></div>'+
+   (s[2]==null?'':'<div style="font-size:13px;color:'+c+'">'+sg+s[2].toFixed(2)+' ('+sg+s[3].toFixed(2)+'%) vs previous close '+(s[7]==null?'':s[7].toFixed(2))+'</div>')+
+   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">Day high</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(2))+'</div><div><span style="color:#6f6878">Day low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(2))+'</div><div><span style="color:#6f6878">Volume</span><br>'+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div></div>';
+ }else dt.innerHTML='<div class="status" style="margin-top:6px">Tap a stock to see details</div>';
+ const wp=rows.filter(function(r){return r[3]!=null;}),gn=wp.slice(0,3),ls=wp.slice(-3).reverse();
+ const f=function(a,col){return a.map(function(r){return hEsc(r[0])+' '+(r[3]>=0?'+':'')+r[3].toFixed(2)+'%';}).join('<br>');};
+ mv.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div style="background:#f4f1f8;border-radius:8px;padding:6px 8px"><span style="color:#6f6878">Top gainers</span><br><span style="color:#087b42;font-weight:700">'+f(gn)+'</span></div><div style="background:#f4f1f8;border-radius:8px;padding:6px 8px"><span style="color:#6f6878">Top losers</span><br><span style="color:#c52b2b;font-weight:700">'+f(ls)+'</span></div></div>';
+}
+async function heatLoad(){try{const r=await fetch('/heat',{cache:'no-store'});if(!r.ok)return;const j=await r.json();window.heatRows=j.rows||[];window.heatErr=j.err||'';window.heatD=j;heatDraw();stDraw();}catch(e){}}
+heatLoad();setInterval(heatLoad,8000);
+window.stFlt=0;window.stDays=3;window.stSel=null;window.stMode='nifty';
+const ST_F=['All','Gainers','Losers','Near day high','Near day low','Volume','Bullish cross','Bearish cross'];
+function setMode(m){
+ window.stMode=m;try{localStorage.setItem('mode',m);}catch(e){}
+ const a=document.getElementById('niftyMain'),b=document.getElementById('stocksMain'),n=document.getElementById('navBar');
+ if(a)a.style.display=(m==='nifty')?'':'none';if(n)n.style.display=(m==='nifty')?'':'none';if(b)b.style.display=(m==='stocks')?'block':'none';
+ document.getElementById('mdN').className=(m==='nifty')?'on':'';document.getElementById('mdS').className=(m==='stocks')?'on':'';
+ window.scrollTo(0,0);if(m==='stocks')stDraw();
+}
+function stPos(r){return (r[5]!=null&&r[4]!=null&&r[4]>r[5])?(r[1]-r[5])/(r[4]-r[5]):0.5;}
+function stPick(sym){window.stSel=(window.stSel===sym?null:sym);stDraw();}
+function stDraw(){
+ const bar=document.getElementById('stBar');if(!bar||window.stMode!=='stocks')return;
+ const all=(window.heatRows||[]).slice(),fs=window.stFlt,days=window.stDays;
+ let up=0,dn=0;all.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
+ bar.innerHTML=all.length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden">Up '+up+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden">Down '+dn+'</div></div>':'<div class="status">'+(window.heatErr?hEsc(window.heatErr):'Collecting stock prices\u2026')+'</div>';
+ const ft=document.getElementById('stFt');let h='';ST_F.forEach(function(n,i){h+='<button class="stchip'+(i===fs?' on':'')+'" onclick="stFs('+i+')">'+n+'</button>';});ft.innerHTML=h;
+ const cr=fs>=6;document.getElementById('stDyw').style.display=cr?'flex':'none';
+ let dh='';[1,3,5].forEach(function(n){dh+='<button class="stchip'+(n===days?' on':'')+'" style="padding:3px 9px;font-size:12px" onclick="stDaysSet('+n+')">'+n+(n===1?' day':' days')+'</button>';});document.getElementById('stDy').innerHTML=dh;
+ let a=all.slice();
+ const byP=function(x,y){return (y[3]==null?-99:y[3])-(x[3]==null?-99:x[3]);};
+ if(fs===0)a.sort(byP);
+ if(fs===1)a=a.filter(function(r){return r[3]!=null&&r[3]>0;}).sort(byP);
+ if(fs===2)a=a.filter(function(r){return r[3]!=null&&r[3]<0;}).sort(function(x,y){return x[3]-y[3];});
+ if(fs===3)a=a.filter(function(r){return stPos(r)>=0.8;}).sort(function(x,y){return stPos(y)-stPos(x);});
+ if(fs===4)a=a.filter(function(r){return stPos(r)<=0.2;}).sort(function(x,y){return stPos(x)-stPos(y);});
+ if(fs===5)a.sort(function(x,y){return (y[6]||0)-(x[6]||0);});
+ if(fs===6)a=a.filter(function(r){return r[10]==='B'&&r[11]!=null&&r[11]<days;}).sort(function(x,y){return x[11]-y[11];});
+ if(fs===7)a=a.filter(function(r){return r[10]==='S'&&r[11]!=null&&r[11]<days;}).sort(function(x,y){return x[11]-y[11];});
+ let rh='';
+ if(!a.length)rh='<div class="status" style="padding:10px">'+(all.length?'No stock matches right now':'Collecting stock prices\u2026')+'</div>';
+ a.forEach(function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
+  if(r[10]&&r[11]!=null&&r[11]<5){const bg=r[10]==='B'?'#dff2e6':'#fbe0e0',tx=r[10]==='B'?'#087b42':'#c52b2b';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(r[10]==='B'?'Bullish':'Bearish')+' cross '+(r[11]===0?'today':r[11]+'d ago')+'</span>';}
+  rh+='<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div><div style="text-align:right">'+r[1].toFixed(1)+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div><div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div></div>';});
+ document.getElementById('stRows').innerHTML=rh;
+ const s=window.stSel?all.find(function(r){return r[0]===window.stSel;}):null,dt=document.getElementById('stDet');
+ if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
+  dt.innerHTML='<div style="background:#f4f1f8;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">'+hEsc(s[0])+'</b><b style="font-size:18px;color:'+c+'">'+s[1].toFixed(2)+'</b></div>'+(s[2]==null?'':'<div style="font-size:13px;color:'+c+'">'+sg+s[2].toFixed(2)+' ('+sg+s[3].toFixed(2)+'%) vs previous close '+(s[7]==null?'':s[7].toFixed(2))+'</div>')+
+   '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">High</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(1))+'</div><div><span style="color:#6f6878">Low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 9</span><br>'+(s[8]==null?'\u2014':s[8].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 20</span><br>'+(s[9]==null?'\u2014':s[9].toFixed(1))+'</div></div><div style="font-size:12px;color:#6f6878;margin-top:6px">Volume '+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div>';
+ }else dt.innerHTML='<div class="status" style="margin-top:6px">Tap a stock for details</div>';
+ let nt='';if(cr){nt='Daily candles. EMA 9 crossing EMA 20 from below = bullish; from above = bearish.';if(window.heatD&&window.heatD.dtot&&window.heatD.dn<window.heatD.dtot&&!window.heatD.dday)nt+=' Loading daily candles '+window.heatD.dn+'/'+window.heatD.dtot+'\u2026';}
+ document.getElementById('stNote').textContent=nt;
+}
+function stFs(i){window.stFlt=i;window.stSel=null;stDraw();}
+function stDaysSet(n){window.stDays=n;window.stSel=null;stDraw();}
+try{const m0=localStorage.getItem('mode');if(m0==='stocks')document.addEventListener('DOMContentLoaded',function(){setMode('stocks');});else document.addEventListener('DOMContentLoaded',function(){setMode('nifty');});}catch(e){document.addEventListener('DOMContentLoaded',function(){setMode('nifty');});}
+function navGo(id){
+ if(id==='top'){window.scrollTo({top:0,behavior:'smooth'});return;}
+ const e=document.getElementById(id);if(!e)return;
+ if(e.classList.contains('cl')){const h=e.querySelector('h2');if(h)h.click();}
+ else if(id==='pSw'){const b=document.getElementById('swB');if(b&&b.style.display==='none'&&typeof swTog==='function')swTog();}
+ setTimeout(function(){e.scrollIntoView({behavior:'smooth',block:'start'});},60);
+}
 load();setInterval(load,5000);
 </script>
 </body>
@@ -1451,7 +1556,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/heat", "/rawheat", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1489,6 +1594,12 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/ai":
             body = json.dumps(ai_analyse()).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/heat":
+            body = json.dumps({"rows": heat_live["rows"], "ts": heat_live["ts"], "err": heat_live["err"], "missing": heat_live["missing"], "dn": heat_live["dn"], "dtot": len(heat_live["ids"]), "dday": heat_live["dday"]}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/rawheat":
+            body = json.dumps(heat_live, default=str, indent=2).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/gift":
             body = json.dumps({k: gift_live[k] for k in ("last", "chg", "pct", "ts", "err")}).encode()
@@ -2041,6 +2152,184 @@ def fast_spot_loop():
         time.sleep(max(0.3, FAST_SPOT_SECONDS - (time.time() - t0)))
 
 
+# ---------------- Nifty 50 heatmap (one get_quotes call for all stocks) ----------------
+HEAT_SECONDS = float(os.environ.get("HEAT_SECONDS", "8"))
+NIFTY50_DEFAULT = ("ADANIENT,ADANIPORTS,APOLLOHOSP,ASIANPAINT,AXISBANK,BAJAJ-AUTO,BAJFINANCE,BAJAJFINSV,BEL,BHARTIARTL,"
+                   "CIPLA,COALINDIA,DRREDDY,EICHERMOT,ETERNAL,GRASIM,HCLTECH,HDFCBANK,HDFCLIFE,HINDALCO,"
+                   "HINDUNILVR,ICICIBANK,INDIGO,INFY,ITC,JIOFIN,JSWSTEEL,KOTAKBANK,LT,M&M,"
+                   "MARUTI,MAXHEALTH,NESTLEIND,NTPC,ONGC,POWERGRID,RELIANCE,SBILIFE,SHRIRAMFIN,SBIN,"
+                   "SUNPHARMA,TCS,TATACONSUM,TMPV,TATASTEEL,TECHM,TITAN,TRENT,ULTRACEMCO,WIPRO")
+NIFTY50 = [x.strip() for x in os.environ.get("NIFTY50_SYMBOLS", NIFTY50_DEFAULT).split(",") if x.strip()]
+heat_live = {"rows": [], "ts": 0, "err": "", "missing": [], "raw": None, "ids": {}, "daily": {}, "dn": 0, "dday": ""}
+
+
+def _qnum(q, *pats):
+    """First numeric field of dict q whose lower-case name contains all words of one pattern."""
+    if not isinstance(q, dict):
+        return None
+    for pat in pats:
+        words = pat.split("+")
+        for k, v in q.items():
+            kl = str(k).lower()
+            if any(x in kl for x in ("52", "week", "avg", "average", "time", "dpr", "upper", "lower", "qty", "quantity", "depth")):
+                continue
+            if all(w in kl for w in words) and isinstance(v, (int, float)) and not isinstance(v, bool):
+                return float(v)
+    return None
+
+
+def _heat_row(sym, q):
+    ltp = _qnum(q, "last_trade_price", "ltp", "last_price")
+    prev = _qnum(q, "prev+close", "previous+close", "prev_close", "close_price", "close")
+    hi = _qnum(q, "day_high", "high_price", "high")
+    lo = _qnum(q, "day_low", "low_price", "low")
+    vol = _qnum(q, "volume", "vol")
+    if not ltp:
+        return None
+    pct = chg = None
+    if prev:
+        chg = (ltp - prev) / 100.0
+        pct = (ltp - prev) / prev * 100.0
+    return [sym, round(ltp / 100.0, 2), None if chg is None else round(chg, 2),
+            None if pct is None else round(pct, 2),
+            None if hi is None else round(hi / 100.0, 2), None if lo is None else round(lo / 100.0, 2),
+            None if vol is None else int(vol), None if not prev else round(prev / 100.0, 2)]
+
+
+def _ema_series(vals, n):
+    if len(vals) < n:
+        return []
+    k = 2.0 / (n + 1)
+    e = sum(vals[:n]) / n
+    out = [None] * (n - 1) + [e]
+    for v in vals[n:]:
+        e = v * k + e * (1 - k)
+        out.append(e)
+    return out
+
+
+def _cross_info(closes, ltp):
+    """Daily EMA 9/20 on closes + today's live price -> [ema9, ema20, 'B'|'S'|'', days_since_cross]."""
+    seq = list(closes) + [ltp]
+    if len(seq) < 22:
+        return None
+    e9, e20 = _ema_series(seq, 9), _ema_series(seq, 20)
+    diff = [(a - b) if (a is not None and b is not None) else None for a, b in zip(e9, e20)]
+    last = len(diff) - 1
+    typ, age = "", None
+    for i in range(last, 0, -1):
+        if diff[i] is None or diff[i - 1] is None:
+            break
+        if (diff[i] > 0) != (diff[i - 1] > 0):
+            typ = "B" if diff[i] > 0 else "S"
+            age = last - i
+            break
+    return [round(e9[-1], 2), round(e20[-1], 2), typ, age]
+
+
+def daily_loop():
+    """Once a day: download ~130 days of daily candles for every Nifty 50 stock (2 calls/s limit)."""
+    while True:
+        try:
+            today = datetime.now(IST).strftime("%Y-%m-%d")
+            ids = dict(heat_live.get("ids") or {})
+            if api is None or not ids or heat_live.get("dday") == today:
+                time.sleep(20)
+                continue
+            now_ms = int(time.time() * 1000)
+            frm = now_ms - 130 * 86400 * 1000
+            size = getattr(SahiAPI, "CANDLE_1D", "1d")
+            got = {}
+            for sym, i in ids.items():
+                for _ in range(3):
+                    try:
+                        r = api.get_candles(i, size, frm, now_ms)
+                        cs = sorted((r or {}).get("candles") or [], key=lambda c: c[0])
+                        closes = []
+                        for c in cs:
+                            d = datetime.fromtimestamp(c[0] / 1000.0, IST).strftime("%Y-%m-%d")
+                            if d != today:
+                                closes.append(c[4] / 100.0)
+                        got[sym] = closes
+                        break
+                    except Exception as exc:
+                        low_ = str(exc).lower()
+                        if "429" in low_ or "ratelimit" in low_:
+                            time.sleep(15)
+                        else:
+                            break
+                heat_live["dn"] = len(got)
+                time.sleep(0.7)
+            heat_live["daily"] = got
+            if len(got) >= max(1, len(ids) // 2):
+                heat_live["dday"] = today
+            else:
+                time.sleep(300)
+        except Exception:
+            time.sleep(60)
+
+
+
+def heat_loop():
+    ids = {}
+    while True:
+        wait = HEAT_SECONDS
+        try:
+            if api is None:
+                time.sleep(3)
+                continue
+            if not _market_hours():
+                wait = 120
+            if not ids:
+                miss = []
+                for sym in NIFTY50:
+                    try:
+                        lst = api.get_instruments_by_symbol(sym, SahiAPI.EXCHANGE_SEGMENT_NSE)
+                        pick = None
+                        for it in lst or []:
+                            if isinstance(it, dict) and "EQ" in [str(v).upper() for v in it.values()]:
+                                pick = it
+                                break
+                        if pick is None and lst:
+                            pick = lst[0]
+                        if pick and pick.get("id") is not None:
+                            ids[sym] = int(pick["id"])
+                        else:
+                            miss.append(sym)
+                    except Exception:
+                        miss.append(sym)
+                heat_live["missing"] = miss
+                heat_live["ids"] = dict(ids)
+                if not ids:
+                    heat_live["err"] = "could not resolve stock ids"
+                    time.sleep(60)
+                    continue
+            order = list(ids.items())
+            resp = api.get_quotes([i for _, i in order])
+            data = (resp or {}).get("data") or {}
+            heat_live["raw"] = {str(order[0][1]): data.get(str(order[0][1]))}
+            rows = []
+            for sym, i in order:
+                q = data.get(str(i))
+                r = _heat_row(sym, q) if q else None
+                if r:
+                    ci = _cross_info((heat_live.get("daily") or {}).get(sym) or [], r[1])
+                    r.extend(ci if ci else [None, None, "", None])
+                    rows.append(r)
+            if rows:
+                heat_live["rows"] = rows
+                heat_live["ts"] = time.time()
+                heat_live["err"] = ""
+            else:
+                heat_live["err"] = "no quotes in response (see /rawheat)"
+        except Exception as exc:
+            heat_live["err"] = f"{type(exc).__name__}: {exc}"[:200]
+            low_ = heat_live["err"].lower()
+            wait = 30 if ("429" in low_ or "ratelimit" in low_) else 10
+        time.sleep(max(1.5, wait))
+
+
+
 def main():
     required = ("SAHI_KEY_ID", "SAHI_SECRET")
     missing = [name for name in required if not os.environ.get(name, "").strip()]
@@ -2052,6 +2341,8 @@ def main():
     threading.Thread(target=fast_spot_loop, daemon=True).start()
     threading.Thread(target=gift_loop, daemon=True).start()
     threading.Thread(target=signal_loop, daemon=True).start()
+    threading.Thread(target=heat_loop, daemon=True).start()
+    threading.Thread(target=daily_loop, daemon=True).start()
     if DHAN_CLIENT_ID and DHAN_TOKEN:
         threading.Thread(target=dhan_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
