@@ -219,7 +219,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </head>
 <body>
 <header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="display:flex;gap:6px;margin-top:9px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdS" onclick="setMode('stocks')">Stocks</button><button id="mdI" onclick="setMode('cross')">Intraday</button></div></header>
-<div id="navBar"><button onclick="navGo('top')">Top</button><button onclick="navGo('sigPanel')">Signal</button><button onclick="navGo('pTod')">Today OI</button><button onclick="navGo('pSw')">Strike-wise</button><button onclick="navGo('pCan')">Candles</button><button onclick="navGo('pHeat')">Heatmap</button><button onclick="navGo('pChg')">Change OI</button><button onclick="navGo('pStr')">Strikes</button><button onclick="navGo('pPvb')">Price/Vol</button></div>
+<div id="navBar"><button onclick="navGo('top')">Top</button><button onclick="navGo('sigPanel')">Signal</button><button onclick="navGo('pTod')">Today OI</button><button onclick="navGo('pSw')">Strike-wise</button><button onclick="navGo('pCan')">Candles</button><button onclick="navGo('pChg')">Change OI</button><button onclick="navGo('pStr')">Strikes</button><button onclick="navGo('pPvb')">Price/Vol</button></div>
 <main id="niftyMain">
 <div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
 <div id="alertBox"></div>
@@ -256,12 +256,6 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="tabs tf" id="cTf"><button data-m="1" class="active" onclick="pickC(1)">1m</button><button data-m="5" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
 <div id="candleChart"></div>
 <div id="macdChart"></div>
-</section>
-<section class="panel" id="pHeat"><h2>Nifty 50 Heatmap <span class="status">(by % change)</span></h2>
-<div id="heatBar"></div>
-<div id="heatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px"></div>
-<div id="heatDet"></div>
-<div id="heatMv"></div>
 </section>
 <section class="panel" id="pChg"><h2>Change in Open Interest</h2>
 <div class="tabs tf">
@@ -317,6 +311,12 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
 </main>
 <section id="stocksMain">
+<section class="panel" id="pHeat"><h2>Nifty 50 Heatmap <span class="status">(by % change)</span></h2>
+<div id="heatBar"></div>
+<div id="heatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px"></div>
+<div id="heatDet"></div>
+<div id="heatMv"></div>
+</section>
 <div class="panel" style="padding:10px">
 <div id="stTitle" style="font-size:16px;font-weight:700;margin-bottom:6px">Stocks <span class="status">Nifty 50</span></div>
 <div id="stBar"></div>
@@ -865,7 +865,7 @@ function setMode(m){
  if(cp){const ar=cp.querySelector('h2 span:last-child');
   if(m==='intra'){if(window.cWasShut==null)window.cWasShut=cp.classList.contains('cl');cp.classList.remove('cl');if(ar&&ar.textContent.length===1)ar.textContent='\u25BC';if(typeof cM!=='undefined'&&cM!==1)pickC(1);}
   else if(window.cWasShut!=null){if(window.cWasShut){cp.classList.add('cl');if(ar&&ar.textContent.length===1)ar.textContent='\u25B6';}window.cWasShut=null;}}
- window.scrollTo(0,0);if(sk)stDraw();
+ const ph=document.getElementById('pHeat');if(ph)ph.style.display=(m==='cross')?'none':'';window.scrollTo(0,0);if(sk)stDraw();
 }
 function qkDraw(){
  const el=document.getElementById('qkBox');if(!el)return;const j=window.cJ;
