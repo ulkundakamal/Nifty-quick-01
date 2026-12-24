@@ -1591,7 +1591,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/heat", "/rawheat", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/heat", "/rawheat", "/emadbg", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1632,6 +1632,24 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/heat":
             body = json.dumps({"rows": heat_live["rows"], "ts": heat_live["ts"], "err": heat_live["err"], "missing": heat_live["missing"], "dn": heat_live["dn"], "dtot": len(heat_live["ids"]), "dday": heat_live["dday"], "n50": NIFTY50}).encode()
+            content_type = "application/json; charset=utf-8"
+        elif path == "/emadbg":
+            from urllib.parse import parse_qs
+            sym = (parse_qs(urlparse(self.path).query).get("s") or ["INDHOTEL"])[0].upper()
+            cl = (heat_live.get("daily") or {}).get(sym) or []
+            dbg = (heat_live.get("ddbg") or {}).get(sym) or {}
+            ltp = None
+            for rr in heat_live.get("rows") or []:
+                if rr[0] == sym:
+                    ltp = rr[1]
+            out = {"sym": sym, "ltp": ltp, "info": dbg}
+            if cl and ltp is not None:
+                seq = list(cl) + [ltp]
+                e9, e20 = _ema_series(seq, 9), _ema_series(seq, 20)
+                dts = [x[0] for x in dbg.get("tail", [])] + ["LIVE"]
+                out["last10"] = [{"i": len(seq) - 10 + k, "close": round(seq[-10 + k], 2), "ema9": round(e9[-10 + k], 2) if e9 and e9[-10 + k] is not None else None, "ema20": round(e20[-10 + k], 2) if e20 and e20[-10 + k] is not None else None} for k in range(10) if len(seq) >= 10 and len(e20) >= 10]
+                out["result"] = _cross_info(cl, ltp)
+            body = json.dumps(out, indent=1).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/rawheat":
             body = json.dumps(heat_live, default=str, indent=2).encode()
@@ -2285,14 +2303,30 @@ def daily_loop():
             for sym, i in ids.items():
                 for _ in range(3):
                     try:
-                        r = api.get_candles(i, size, frm, now_ms)
-                        cs = sorted((r or {}).get("candles") or [], key=lambda c: c[0])
+                        allc = {}
+                        f2 = frm
+                        more = None
+                        for _pg in range(6):
+                            r = api.get_candles(i, size, f2, now_ms)
+                            part = (r or {}).get("candles") or []
+                            more = (r or {}).get("has_more")
+                            fresh = [c for c in part if c[0] not in allc]
+                            for c in part:
+                                allc[c[0]] = c
+                            if not more or not fresh:
+                                break
+                            f2 = max(c[0] for c in part) + 1
+                            time.sleep(0.6)
+                        cs = [allc[k] for k in sorted(allc)]
                         closes = []
+                        dts = []
                         for c in cs:
                             d = datetime.fromtimestamp(c[0] / 1000.0, IST).strftime("%Y-%m-%d")
                             if d != today:
                                 closes.append(c[4] / 100.0)
+                                dts.append(d)
                         got[sym] = closes
+                        heat_live.setdefault("ddbg", {})[sym] = {"n": len(cs), "more": more, "first": dts[0] if dts else None, "last": dts[-1] if dts else None, "tail": [[d, round(x, 2)] for d, x in zip(dts[-8:], closes[-8:])]}
                         break
                     except Exception as exc:
                         low_ = str(exc).lower()
