@@ -322,7 +322,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div id="stBar"></div>
 <div id="stTf" style="display:none;gap:6px;margin:8px 0 0"></div>
 <div id="stFt" style="display:flex;gap:6px;overflow-x:auto;white-space:nowrap;margin:8px 0 6px"></div>
-<div id="stDyw" style="display:none;gap:6px;margin-bottom:6px;font-size:12px;color:#6f6878;align-items:center">Candle crossed within <span id="stDy" style="display:flex;gap:4px"></span></div>
+<div id="stDyw" style="display:none;gap:6px;margin-bottom:6px;font-size:12px;color:#6f6878;align-items:center">Crossed in last <span id="stDy" style="display:flex;gap:4px"></span></div>
 <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:11px;color:#6f6878;padding:0 6px 4px"><span>Stock</span><span style="text-align:right">Price</span><span style="text-align:right">Day range</span></div>
 <div id="stRows"></div>
 <div id="stDet"></div>
@@ -884,14 +884,14 @@ function stPos(r){return (r[5]!=null&&r[4]!=null&&r[4]>r[5])?(r[1]-r[5])/(r[4]-r
 function stPick(sym){window.stSel=(window.stSel===sym?null:sym);stDraw();}
 function stDraw(){
  const bar=document.getElementById('stBar');if(!bar||(window.stMode!=='stocks'&&window.stMode!=='cross'))return;
- const all=((window.stMode==='cross'?window.heatAll:window.heatRows)||[]).slice(),fs=window.stFlt,days=window.stDays;
+ const all=((window.stMode==='cross'?window.heatAll:window.heatRows)||[]).slice(),fs=window.stFlt,days=(window.stMode==='cross'?1:window.stDays);
  let up=0,dn=0;all.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
  bar.innerHTML=all.length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Up '+up+' \u00b7 Buy '+Math.round(up/Math.max(1,up+dn)*100)+'%</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Down '+dn+' \u00b7 Sell '+Math.round(dn/Math.max(1,up+dn)*100)+'%</div></div>':'<div class="status">'+(window.heatErr?hEsc(window.heatErr):'Collecting stock prices\u2026')+'</div>';
  const cm=window.stMode==='cross';document.getElementById('stTitle').innerHTML=cm?'Intraday <span class="status">F&amp;O stocks \u00b7 candle crossing EMA 13/21</span>':'Stocks <span class="status">Nifty 50</span>';
- const TFN=['1 Day','2 Hour','1 Week'],TFB=[8,12,16],TFU=['day','bar','week'];window.stBase=cm?TFB[window.stTf]:8;const tfw=document.getElementById('stTf');if(cm){let th='';TFN.forEach(function(n,i){th+='<button class="stchip'+(i===window.stTf?' on':'')+'" onclick="window.stTf='+i+';window.stSel=null;stDraw()">'+n+'</button>';});tfw.innerHTML=th;tfw.style.display='flex';}else tfw.style.display='none';
+ const TFN=['1 Day','2 Hour','3 Day','1 Week'],TFB=[8,12,20,16];window.stBase=cm?TFB[window.stTf]:8;const tfw=document.getElementById('stTf');if(cm){let th='';TFN.forEach(function(n,i){th+='<button class="stchip'+(i===window.stTf?' on':'')+'" onclick="window.stTf='+i+';window.stSel=null;stDraw()">'+n+'</button>';});tfw.innerHTML=th;tfw.style.display='flex';}else tfw.style.display='none';
  const B=window.stBase;const ft=document.getElementById('stFt');let h='';if(cm){['Both','Bullish candle','Bearish candle'].forEach(function(n,i){h+='<button class="stchip'+(i===window.stCr?' on':'')+'" onclick="window.stCr='+i+';stDraw()">'+n+'</button>';});}else ST_F.forEach(function(n,i){h+='<button class="stchip'+(i===fs?' on':'')+'" onclick="stFs('+i+')">'+n+'</button>';});ft.innerHTML=h;
- const cr=cm||fs>=6;document.getElementById('stDyw').style.display=cr?'flex':'none';
- let dh='';[1,3,5].forEach(function(n){dh+='<button class="stchip'+(n===days?' on':'')+'" style="padding:3px 9px;font-size:12px" onclick="stDaysSet('+n+')">'+n+' '+(cm?TFU[window.stTf]:'day')+(n===1?'':'s')+'</button>';});document.getElementById('stDy').innerHTML=dh;
+ const cr=cm||fs>=6;document.getElementById('stDyw').style.display=(!cm&&fs>=6)?'flex':'none';
+ let dh='';[1,3,5].forEach(function(n){dh+='<button class="stchip'+(n===days?' on':'')+'" style="padding:3px 9px;font-size:12px" onclick="stDaysSet('+n+')">'+n+' candle'+(n===1?'':'s')+'</button>';});document.getElementById('stDy').innerHTML=dh;
  let a=all.slice();
  const byP=function(x,y){return (y[3]==null?-99:y[3])-(x[3]==null?-99:x[3]);};
  if(fs===0)a.sort(byP);
@@ -907,7 +907,7 @@ function stDraw(){
  if(!a.length)rh='<div class="status" style="padding:10px">'+(all.length?(cm?(window.heatD&&window.heatD.dn<window.heatD.dtot?'Daily candles loading\u2026 '+window.heatD.dn+'/'+window.heatD.dtot:(window.stTf===1&&window.heatD&&window.heatD.h2n===0?'2-hour candles loading\u2026':'No EMA 13/21 candle cross in this period')):'No stock matches right now'):'Collecting stock prices\u2026')+'</div>';
 const hd=function(t,n){return '<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">'+t+' ('+n+')</div>';};
  const rowH=function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
-  const T=r[B+2],G=r[B+3];if(T&&G!=null&&G<5){const bg=T==='B'?'#dff2e6':'#fbe0e0',tx=T==='B'?'#087b42':'#c52b2b',u=cm?['d','bar','w'][window.stTf]:'d';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(T==='B'?'Bullish':'Bearish')+' candle '+(G===0?(cm&&window.stTf===1?'now':(cm&&window.stTf===2?'this week':'today')):G+(u==='bar'?' bars ago':u+' ago'))+'</span>';}
+  const T=r[B+2],G=r[B+3];if(T&&G!=null&&G<5){const bg=T==='B'?'#dff2e6':'#fbe0e0',tx=T==='B'?'#087b42':'#c52b2b',u=cm?['d','bar','bar','w'][window.stTf]:'d';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(T==='B'?'Bullish':'Bearish')+' candle '+(G===0?(cm&&(window.stTf===1||window.stTf===2)?'now':(cm&&window.stTf===3?'this week':'today')):G+(u==='bar'?' bars ago':u+' ago'))+'</span>';}
   return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div><div style="text-align:right">'+r[1].toFixed(1)+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div><div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div></div>';};
  if(cm){const tb=a.filter(function(r){return r[B+2]==='B';}),ts=a.filter(function(r){return r[B+2]==='S';});if(tb.length){rh+=hd('Bullish: candle closed above EMA 13/21',tb.length);tb.forEach(function(r){rh+=rowH(r);});}if(ts.length){rh+=hd('Bearish: candle closed below EMA 13/21',ts.length);ts.forEach(function(r){rh+=rowH(r);});}}
  else if(false){const tb=a.filter(function(r){return r[10]==='B'&&r[11]===0;}),ts=a.filter(function(r){return r[10]==='S'&&r[11]===0;});
@@ -920,7 +920,7 @@ const hd=function(t,n){return '<div style="font-weight:700;font-size:13px;margin
   dt.innerHTML='<div style="background:#f4f1f8;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">'+hEsc(s[0])+'</b><b style="font-size:18px;color:'+c+'">'+s[1].toFixed(2)+'</b></div>'+(s[2]==null?'':'<div style="font-size:13px;color:'+c+'">'+sg+s[2].toFixed(2)+' ('+sg+s[3].toFixed(2)+'%) vs previous close '+(s[7]==null?'':s[7].toFixed(2))+'</div>')+
    '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">High</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(1))+'</div><div><span style="color:#6f6878">Low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 13</span><br>'+(s[8]==null?'\u2014':s[8].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 21</span><br>'+(s[9]==null?'\u2014':s[9].toFixed(1))+'</div></div><div style="font-size:12px;color:#6f6878;margin-top:6px">Volume '+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div>';
  }else dt.innerHTML='<div class="status" style="margin-top:6px">Tap a stock for details</div>';
- let nt='';if(cr){nt=(cm?['Daily','2-hour','Weekly'][window.stTf]:'Daily')+' candle crossing both EMA 13 and EMA 21: opens below and closes above both = bullish; opens above and closes below both = bearish.';if(window.heatD&&window.heatD.dtot&&window.heatD.dn<window.heatD.dtot&&!window.heatD.dday)nt+=' Loading daily candles '+window.heatD.dn+'/'+window.heatD.dtot+'\u2026';}
+ let nt='';if(cr){nt=(cm?['Daily','2-hour','3-day','Weekly'][window.stTf]:'Daily')+' candle crossing both EMA 13 and EMA 21: opens below and closes above both = bullish; opens above and closes below both = bearish.';if(window.heatD&&window.heatD.dtot&&window.heatD.dn<window.heatD.dtot&&!window.heatD.dday)nt+=' Loading daily candles '+window.heatD.dn+'/'+window.heatD.dtot+'\u2026';}
  document.getElementById('stNote').textContent=nt;
 }
 function stFs(i){window.stFlt=i;window.stSel=null;stDraw();}
@@ -2320,6 +2320,25 @@ def _agg_week(dates, opens, closes, today, t_open, ltp):
     return wo, wc
 
 
+def _agg_3d(dates, opens, closes, today, t_open, ltp):
+    """3-trading-day bars anchored to a fixed weekday count (stable from day to day)."""
+    keys, bo, bc = [], [], []
+    base = datetime(2020, 1, 6)
+    for d, o, c in list(zip(dates, opens, closes)) + [(today, t_open if t_open else ltp, ltp)]:
+        try:
+            n = (datetime.strptime(d, "%Y-%m-%d") - base).days
+        except Exception:
+            continue
+        k = ((n // 7) * 5 + min(n % 7, 4)) // 3
+        if keys and keys[-1] == k:
+            bc[-1] = c
+        else:
+            keys.append(k)
+            bo.append(o)
+            bc.append(c)
+    return bo, bc
+
+
 def _agg_2h(candles):
     """2-hour bars from 1-hour candles; slots counted from 09:15 IST."""
     keys, bo, bc = [], [], []
@@ -2519,12 +2538,15 @@ def heat_loop():
                     h2 = (heat_live.get("h2") or {}).get(sym)
                     c2 = _cross_lists(h2[0], h2[1]) if h2 else None
                     cw = None
+                    c3 = None
                     dd = (heat_live.get("ddates") or {}).get(sym)
                     if dd and len(dd) == len(dcl) == len(dop):
                         today_s = datetime.now(IST).strftime("%Y-%m-%d")
                         wo, wc = _agg_week(dd, dop, dcl, today_s, op_, r[1])
                         cw = _cross_lists(wo, wc)
-                    for blk in (ci, c2, cw):
+                        t3o, t3c = _agg_3d(dd, dop, dcl, today_s, op_, r[1])
+                        c3 = _cross_lists(t3o, t3c)
+                    for blk in (ci, c2, cw, c3):
                         r.extend(blk if blk else [None, None, "", None])
                     rows.append(r)
             if rows:
