@@ -105,6 +105,16 @@ main{max-width:900px;margin:auto;padding:14px}
 #stocksMain{display:none;padding:10px}
 .stchip{flex:0 0 auto;border:1px solid #cdbfe0;background:#fff;color:#3b1b6b;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700}
 .stchip.on{border-color:#7a3bd1;background:#e9ddf7}
+body.intra #niftyMain{display:flex!important;flex-direction:column}
+body.intra #niftyMain>*{order:9}
+body.intra #topPanel{order:1}
+body.intra #sigPanel{order:2}
+body.intra #pQuick{order:3}
+body.intra #pCan{order:4}
+body.intra #pSw{order:5}
+body.intra #pTod,body.intra #pChg,body.intra #pStr,body.intra #pPvb,body.intra #pHeat{display:none!important}
+#pQuick{display:none}
+body.intra #pQuick{display:block}
 #navBar{position:sticky;top:0;z-index:20;background:#f6f2fa;border-bottom:1px solid #e0d8ea;padding:7px 8px;display:flex;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
 #navBar button{flex:0 0 auto;border:1px solid #cdbfe0;background:#fff;color:#3b1b6b;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700}
 #navBar button:active{background:#e9ddf7}
@@ -215,7 +225,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </style>
 </head>
 <body>
-<header style="position:relative"><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="position:absolute;right:12px;top:14px;display:flex;gap:6px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdS" onclick="setMode('stocks')">Stocks</button></div></header>
+<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="display:flex;gap:6px;margin-top:9px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdI" onclick="setMode('intra')">Intraday</button><button id="mdS" onclick="setMode('stocks')">Stocks</button></div></header>
 <div id="navBar"><button onclick="navGo('top')">Top</button><button onclick="navGo('sigPanel')">Signal</button><button onclick="navGo('pTod')">Today OI</button><button onclick="navGo('pSw')">Strike-wise</button><button onclick="navGo('pCan')">Candles</button><button onclick="navGo('pHeat')">Heatmap</button><button onclick="navGo('pChg')">Change OI</button><button onclick="navGo('pStr')">Strikes</button><button onclick="navGo('pPvb')">Price/Vol</button></div>
 <main id="niftyMain">
 <div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
@@ -248,6 +258,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section class="panel dayp" id="pSw"><h2 id="swH" onclick="swTog()" style="cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center"><span>Strike-wise OI Change <span class="status">(<span id="swW">today</span> · 2 below, ATM, 2 above)</span></span><span id="swA" style="font-size:14px">▼</span></h2>
 <div class="tablewrap" id="swB"><div class="tabs tf" id="swTabs"><button data-w="2" class="active">2m</button><button data-w="5">5m</button><button data-w="15">15m</button><button data-w="30">30m</button><button data-w="60">1h</button><button data-w="120">2h</button><button data-w="day">Day</button></div><div id="nearGrid"><div class="status">—</div></div></div>
 </section>
+<section class="panel" id="pQuick"><div id="qkBox"></div></section>
 <section class="panel" id="pCan"><h2>Live Candles <span class="status">(spot)</span></h2>
 <div class="tabs tf" id="cTf"><button data-m="1" class="active" onclick="pickC(1)">1m</button><button data-m="5" onclick="pickC(5)">5m</button><button data-m="15" onclick="pickC(15)">15m</button><button data-m="60" onclick="pickC(60)">1h</button><button data-m="120" onclick="pickC(120)">2h</button><button data-m="1440" onclick="pickC(1440)">1d</button></div>
 <div id="candleChart"></div>
@@ -497,7 +508,7 @@ async function renderCandles(){
  if(Date.now()-cLast<4000)return;cBusy=true;cLast=Date.now();
  try{
   const r=await fetch('/candles?m='+cM,{cache:'no-store'});if(!r.ok){cBusy=false;return;}
-  const j=await r.json();const NC=20;['c','v','vwap','macd','sig','hist'].forEach(function(k){if(j[k])j[k]=j[k].slice(-NC);});const cs=j.c||[];window.cJ=j;
+  const j=await r.json();const NC=20;['c','v','vwap','macd','sig','hist'].forEach(function(k){if(j[k])j[k]=j[k].slice(-NC);});const cs=j.c||[];window.cJ=j;try{if(window.stMode==='intra')qkDraw();}catch(x){}
   if(cs.length<2){el.innerHTML='<div class="status">Collecting data… candles build while the server is running.</div>';mc.innerHTML='';cBusy=false;return;}
   const W=340,H=240,pl=6,pr=52,pt=8,pb=20,vw=j.vwap||[];
   let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));
@@ -849,12 +860,29 @@ heatLoad();setInterval(heatLoad,8000);
 window.stFlt=0;window.stDays=3;window.stSel=null;window.stMode='nifty';
 const ST_F=['All','Gainers','Losers','Near day high','Near day low','Volume','Bullish cross','Bearish cross'];
 function setMode(m){
- window.stMode=m;try{localStorage.setItem('mode',m);}catch(e){}
+ window.stMode=m;try{localStorage.setItem('mode',m);}catch(x){}
  const a=document.getElementById('niftyMain'),b=document.getElementById('stocksMain'),n=document.getElementById('navBar');
- if(a)a.style.display=(m==='nifty')?'':'none';if(n)n.style.display=(m==='nifty')?'':'none';if(b)b.style.display=(m==='stocks')?'block':'none';
- document.getElementById('mdN').className=(m==='nifty')?'on':'';document.getElementById('mdS').className=(m==='stocks')?'on':'';
- window.scrollTo(0,0);if(m==='stocks')stDraw();
+ document.body.classList.toggle('intra',m==='intra');
+ if(a)a.style.display=(m==='stocks')?'none':'';
+ if(n)n.style.display=(m==='nifty')?'':'none';
+ if(b)b.style.display=(m==='stocks')?'block':'none';
+ document.getElementById('mdN').className=(m==='nifty')?'on':'';document.getElementById('mdI').className=(m==='intra')?'on':'';document.getElementById('mdS').className=(m==='stocks')?'on':'';
+ const cp=document.getElementById('pCan');
+ if(cp){const ar=cp.querySelector('h2 span:last-child');
+  if(m==='intra'){if(window.cWasShut==null)window.cWasShut=cp.classList.contains('cl');cp.classList.remove('cl');if(ar&&ar.textContent.length===1)ar.textContent='\u25BC';if(typeof cM!=='undefined'&&cM!==1)pickC(1);}
+  else if(window.cWasShut!=null){if(window.cWasShut){cp.classList.add('cl');if(ar&&ar.textContent.length===1)ar.textContent='\u25B6';}window.cWasShut=null;}}
+ window.scrollTo(0,0);if(m==='stocks')stDraw();if(m==='intra')qkDraw();
 }
+function qkDraw(){
+ const el=document.getElementById('qkBox');if(!el)return;const j=window.cJ;
+ if(!j||!j.c||!j.c.length){el.innerHTML='<div class="status">Collecting candle data\u2026</div>';return;}
+ const sp=j.c[j.c.length-1][4];let vw=null;for(let i=(j.vwap||[]).length-1;i>=0;i--){if(j.vwap[i]!=null){vw=j.vwap[i];break;}}
+ const f1=function(v){return v==null?'\u2014':v.toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1});};
+ let dist='\u2014',dc='#6f6878';if(vw!=null){const d=sp-vw;dist=(d>=0?'+':'')+d.toFixed(1)+' pts '+(d>=0?'above':'below');dc=d>=0?'#087b42':'#c52b2b';}
+ const t=function(l,v,c){return '<div style="background:#f4f1f8;border-radius:8px;padding:6px 8px"><div style="font-size:11px;color:#6f6878">'+l+'</div><div style="font-size:15px;font-weight:700;color:'+(c||'#171323')+'">'+v+'</div></div>';};
+ el.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'+t('VWAP',f1(vw),'#7a3bd1')+t('Spot vs VWAP',dist,dc)+t('Day high',f1(j.dh))+t('Day low',f1(j.dl))+'</div>';
+}
+
 function stPos(r){return (r[5]!=null&&r[4]!=null&&r[4]>r[5])?(r[1]-r[5])/(r[4]-r[5]):0.5;}
 function stPick(sym){window.stSel=(window.stSel===sym?null:sym);stDraw();}
 function stDraw(){
@@ -891,7 +919,7 @@ function stDraw(){
 }
 function stFs(i){window.stFlt=i;window.stSel=null;stDraw();}
 function stDaysSet(n){window.stDays=n;window.stSel=null;stDraw();}
-try{const m0=localStorage.getItem('mode');if(m0==='stocks')document.addEventListener('DOMContentLoaded',function(){setMode('stocks');});else document.addEventListener('DOMContentLoaded',function(){setMode('nifty');});}catch(e){document.addEventListener('DOMContentLoaded',function(){setMode('nifty');});}
+try{let m0='nifty';try{m0=localStorage.getItem('mode')||'nifty';}catch(x){}if(m0!=='stocks'&&m0!=='intra')m0='nifty';document.addEventListener('DOMContentLoaded',function(){setMode(m0);});}catch(e){}
 function navGo(id){
  if(id==='top'){window.scrollTo({top:0,behavior:'smooth'});return;}
  const e=document.getElementById(id);if(!e)return;
@@ -1536,7 +1564,12 @@ def build_candles(m):
     hist = [(macd[i] - sig[i]) if (macd[i] is not None and sig[i] is not None) else None for i in range(len(closes))]
     n = 60
     rd = lambda a: [None if x is None else round(x, 2) for x in a[-n:]]
-    return {"c": [[c[0], c[1], c[2], c[3], c[4]] for c in out[-n:]], "v": [[c[6], c[7]] for c in out[-n:]], "lot": LOT_SIZE, "vwap": vwap[-n:],
+    dh = dl = None
+    if out:
+        d0_ = (out[-1][0] + IST_MS) // 86400000 * 86400000 - IST_MS
+        td_ = [c for c in out if c[0] >= d0_]
+        dh, dl = max(c[2] for c in td_), min(c[3] for c in td_)
+    return {"c": [[c[0], c[1], c[2], c[3], c[4]] for c in out[-n:]], "v": [[c[6], c[7]] for c in out[-n:]], "lot": LOT_SIZE, "dh": dh, "dl": dl, "vwap": vwap[-n:],
             "macd": rd(macd), "sig": rd(sig), "hist": rd(hist), "n": len(out)}
 
 
