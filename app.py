@@ -865,7 +865,7 @@ function heatDraw(){
 }
 async function heatLoad(){try{const r=await fetch('/heat',{cache:'no-store'});if(!r.ok)return;const j=await r.json();window.heatAll=j.rows||[];const n5=j.n50?new Set(j.n50):null;window.heatRows=n5?window.heatAll.filter(function(r){return n5.has(r[0]);}):window.heatAll;window.heatErr=j.err||'';window.heatD=j;heatDraw();stDraw();}catch(e){}}
 heatLoad();setInterval(heatLoad,8000);
-window.stFlt=0;window.stCr=0;window.stTf=0;window.stE=0;window.emSide=0;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
+window.stFlt=0;window.stCr=0;window.stTf=0;window.stE=0;window.emSide=0;window.emTf=0;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
 const ST_F=['All','Gainers','Losers','Near day high','Near day low','Volume','Bullish candle','Bearish candle'];
 function setMode(m){
  window.stMode=m;try{localStorage.setItem('mode',m);}catch(x){}
@@ -893,29 +893,34 @@ function qkDraw(){
 
 function stPos(r){return (r[5]!=null&&r[4]!=null&&r[4]>r[5])?(r[1]-r[5])/(r[4]-r[5]):0.5;}
 function stPick(sym){window.stSel=(window.stSel===sym?null:sym);stDraw();}
+function rmH(r,i){if(!r||r[i]==null)return '<span style="color:#aaa">\u2014</span>';const v=r[i],rc=v>=70?'#c52b2b':(v<=30?'#087b42':'#8a6200'),rb=v>=70?'#fbe0e0':(v<=30?'#dff3e6':'#fff3cd'),m=r[i+1],h=r[i+2],f=function(x){return x==null?'\u2014':(x>=0?'+':'')+x.toFixed(2)+'%';},k=function(x){return x==null?'#888':(x>=0?'#087b42':'#c52b2b');};
+ return '<span style="background:'+rb+';color:'+rc+';border-radius:6px;padding:1px 6px;font-size:11px">RSI '+v.toFixed(1)+'</span><br><span style="font-size:11px;color:'+k(m)+'">MACD '+f(m)+'</span><br><span style="font-size:11px;color:'+k(h)+'">Hist '+f(h)+'</span>';}
 function emDraw(){
  const hh=document.getElementById('stHdr');if(hh)hh.style.display='none';
- const bar=document.getElementById('stBar'),fl=document.getElementById('stFt');if(!bar)return;
- document.getElementById('stTf').style.display='none';document.getElementById('stDyw').style.display='none';document.getElementById('stDet').innerHTML='';
- document.getElementById('stTitle').innerHTML='EMA 200 <span class="status">F&amp;O stocks \u00b7 1 Day</span>';
+ const bar=document.getElementById('stBar'),fl=document.getElementById('stFt'),tw=document.getElementById('stTf');if(!bar)return;
+ document.getElementById('stDyw').style.display='none';document.getElementById('stDet').innerHTML='';
+ const wk=window.emTf===1,IE=wk?30:24,IT=wk?31:28,IA=wk?32:29;
+ document.getElementById('stTitle').innerHTML='EMA 200 <span class="status">F&amp;O stocks \u00b7 '+(wk?'1 Week':'1 Day')+'</span>';
+ let th='';[['1 Day',0],['1 Week',1]].forEach(function(p){th+='<button class="stchip'+(p[1]===window.emTf?' on':'')+'" onclick="window.emTf='+p[1]+';emDraw()">'+p[0]+'</button>';});tw.innerHTML=th;tw.style.display='flex';
  const hd=window.heatD||{};
- const all=(window.heatAll||[]).filter(function(r){return r[24]!=null&&r[1]!=null&&r[28]&&r[29]!=null&&r[29]<3;}).map(function(r){return {r:r,d:(r[1]/r[24]-1)*100};});
- const up=all.filter(function(x){return x.r[28]==='B';}),dn=all.filter(function(x){return x.r[28]==='S';}),tot=Math.max(1,up.length+dn.length);
- const loading=hd.dn!=null&&hd.dn<hd.dtot;
- bar.innerHTML=(window.heatAll||[]).length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up.length/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Cross up '+up.length+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Cross down '+dn.length+'</div></div>':'<div class="status">'+(loading?'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026':'Collecting stock prices\u2026')+'</div>';
+ const all=(window.heatAll||[]).filter(function(r){return r[IE]!=null&&r[1]!=null&&r[IT]&&r[IA]!=null&&r[IA]<3;}).map(function(r){return {r:r,d:(r[1]/r[IE]-1)*100};});
+ const up=all.filter(function(x){return x.r[IT]==='B';}),dn=all.filter(function(x){return x.r[IT]==='S';}),tot=Math.max(1,up.length+dn.length);
+ const loading=wk?(hd.w200n!=null&&hd.w200n<hd.dtot):(hd.dn!=null&&hd.dn<hd.dtot);
+ const lmsg=wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
+ bar.innerHTML=(window.heatAll||[]).length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up.length/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Cross up '+up.length+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Cross down '+dn.length+'</div></div>':'<div class="status">'+(loading?lmsg:'Collecting stock prices\u2026')+'</div>';
  let h='';[['Cross up',0],['Cross down',1]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
  fl.innerHTML=h;fl.style.flexWrap='wrap';fl.style.whiteSpace='normal';
- const L=(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[29]-b.r[29]||Math.abs(a.d)-Math.abs(b.d);});
+ const L=(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
  let rh='';
- if(!L.length)rh='<div class="status" style="padding:10px">'+(loading?'Daily candles loading\u2026 '+hd.dn+'/'+hd.dtot:'No stock has crossed EMA 200 in the last 3 candles')+'</div>';
+ if(!L.length)rh='<div class="status" style="padding:10px">'+(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles')+'</div>';
  else rh='<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:'+(window.emSide===0?'#087b42':'#c52b2b')+'">Candle crossed '+(window.emSide===0?'above':'below')+' EMA 200 ('+L.length+')</div>';
- L.forEach(function(x){const r=x.r,g=r[29],c=r[28]==='B'?'#087b42':'#c52b2b',bg=r[28]==='B'?'#dff3e6':'#fbe0e0';rh+='<div style="display:flex;justify-content:space-between;align-items:center;border-top:0.5px solid #eee;padding:8px 2px"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(r[28]==='B'?'up':'down')+' '+(g===0?'today':g+'d ago \u00b7 holding')+'</span></div><div style="text-align:right"><div style="font-size:15px">'+r[1]+'</div><div style="font-size:11px;color:#6f6878">EMA 200 '+r[24]+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div></div></div>';});
+ L.forEach(function(x){const r=x.r,g=r[IA],c=r[IT]==='B'?'#087b42':'#c52b2b',bg=r[IT]==='B'?'#dff3e6':'#fbe0e0',u=wk?'w':'d';rh+='<div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(r[IT]==='B'?'up':'down')+' '+(g===0?(wk?'this week':'today'):g+u+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,wk?42:33)+'</div><div style="text-align:right"><div style="font-size:15px">'+r[1]+'</div><div style="font-size:11px;color:#6f6878">EMA 200 '+r[IE]+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div></div></div>';});
  document.getElementById('stRows').innerHTML=rh;
- document.getElementById('stNote').textContent='Daily candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with fewer than 200 daily candles are left out.';
+ document.getElementById('stNote').textContent=(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).';
 }
 function stDraw(){
  if(window.stMode==='ema'){emDraw();return;}
- {const hh=document.getElementById('stHdr');if(hh)hh.style.display='grid';}
+ {const hh=document.getElementById('stHdr');if(hh){hh.style.display='grid';const cx=window.stMode==='cross';hh.style.gridTemplateColumns=cx?'1.1fr 1.1fr 0.9fr':'1.3fr 1fr 1fr';hh.innerHTML=cx?'<span>Stock</span><span style="text-align:center">RSI \u00b7 MACD</span><span style="text-align:right">Price</span>':'<span>Stock</span><span style="text-align:right">Price</span><span style="text-align:right">Day range</span>';}}
  const bar=document.getElementById('stBar');if(!bar||(window.stMode!=='stocks'&&window.stMode!=='cross'))return;
  const all=((window.stMode==='cross'?window.heatAll:window.heatRows)||[]).slice(),fs=window.stFlt,days=(window.stMode==='cross'?3:window.stDays);
  let up=0,dn=0;all.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
@@ -943,7 +948,7 @@ const hd=function(t,n){return '<div style="font-weight:700;font-size:13px;margin
  const rowH=function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
   const T=r[B+2],G=r[B+3];if(T&&G!=null&&G<5){const bg=T==='B'?'#dff2e6':'#fbe0e0',tx=T==='B'?'#087b42':'#c52b2b',u=cm?['d','bar','bar','w'][window.stTf]:'d';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(T==='B'?'Bullish':'Bearish')+' candle '+(G===0?(cm&&(window.stTf===1||window.stTf===2)?'now':(cm&&window.stTf===3?'this week':'today')):G+(u==='bar'?' bars ago':u+' ago'))+'</span>';}
   
-  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div><div style="text-align:right">'+r[1].toFixed(1)+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div><div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div></div>';};
+  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:'+(cm?'1.1fr 1.1fr 0.9fr':'1.3fr 1fr 1fr')+';gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div>'+(cm?'<div style="text-align:center;line-height:1.5">'+rmH(r,[33,36,39,42][window.stTf])+'</div>':'')+'<div style="text-align:right">'+r[1].toFixed(1)+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div>'+(cm?'':'<div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div>')+'</div>';};
  if(cm){const tb=a.filter(function(r){return r[B+2]==='B';}),ts=a.filter(function(r){return r[B+2]==='S';});if(tb.length){rh+=hd('Bullish: crossed above EMA 13/21 and holding',tb.length);tb.forEach(function(r){rh+=rowH(r);});}if(ts.length){rh+=hd('Bearish: crossed below EMA 13/21 and holding',ts.length);ts.forEach(function(r){rh+=rowH(r);});}}
  else if(false){const tb=a.filter(function(r){return r[10]==='B'&&r[11]===0;}),ts=a.filter(function(r){return r[10]==='S'&&r[11]===0;});
   rh='';if(tb.length||ts.length){rh+=hd('Crossed today \u2013 Bullish EMA 9/20',tb.length);tb.forEach(function(r){rh+=rowH(r);});rh+=hd('Crossed today \u2013 Bearish EMA 9/20',ts.length);ts.forEach(function(r){rh+=rowH(r);});rh+=hd('All stocks',a.length);}
@@ -1670,7 +1675,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps(ai_analyse()).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/heat":
-            body = json.dumps({"rows": heat_live["rows"], "ts": heat_live["ts"], "err": heat_live["err"], "missing": heat_live["missing"], "dn": heat_live["dn"], "dtot": len(heat_live["ids"]), "dday": heat_live["dday"], "n50": NIFTY50, "h2n": heat_live.get("h2n", 0)}).encode()
+            body = json.dumps({"rows": heat_live["rows"], "ts": heat_live["ts"], "err": heat_live["err"], "missing": heat_live["missing"], "dn": heat_live["dn"], "dtot": len(heat_live["ids"]), "dday": heat_live["dday"], "n50": NIFTY50, "h2n": heat_live.get("h2n", 0), "w200n": heat_live.get("w200n", 0)}).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/emadbg":
             from urllib.parse import parse_qs
@@ -2309,6 +2314,34 @@ def _ema_series(vals, n):
 EMA_FAST, EMA_SLOW = 13, 21
 
 
+def _rsi_macd(cls):
+    """[RSI14, MACD% of price, histogram% of price] on the last bar, or [None]*3."""
+    try:
+        if not cls or len(cls) < 40:
+            return [None, None, None]
+        g = l = 0.0
+        for i in range(1, 15):
+            d = cls[i] - cls[i - 1]
+            g += max(d, 0.0)
+            l += max(-d, 0.0)
+        g /= 14.0
+        l /= 14.0
+        for i in range(15, len(cls)):
+            d = cls[i] - cls[i - 1]
+            g = (g * 13 + max(d, 0.0)) / 14.0
+            l = (l * 13 + max(-d, 0.0)) / 14.0
+        rsi = 100.0 if l == 0 else 100.0 - 100.0 / (1.0 + g / l)
+        e12, e26 = _ema_series(cls, 12), _ema_series(cls, 26)
+        macd = [a - b for a, b in zip(e12, e26) if a is not None and b is not None]
+        sig = _ema_series(macd, 9)
+        if not sig or sig[-1] is None:
+            return [round(rsi, 1), None, None]
+        last = cls[-1] or 1.0
+        return [round(rsi, 1), round(macd[-1] / last * 100.0, 2), round((macd[-1] - sig[-1]) / last * 100.0, 2)]
+    except Exception:
+        return [None, None, None]
+
+
 def _cross_lists(ops, cls):
     """Last bar may be live. Candle crossing both EMAs (13/21): [ema_fast, ema_slow, 'B'|'S'|'', bars_since]."""
     if not cls or len(ops) != len(cls) or len(cls) < EMA_SLOW + 1:
@@ -2431,10 +2464,10 @@ def _agg_2h(candles):
     return bo, bc
 
 
-def _fetch_candles(i, size, frm, now_ms):
+def _fetch_candles(i, size, frm, now_ms, pages=6):
     allc = {}
     f2 = frm
-    for _pg in range(6):
+    for _pg in range(pages):
         r = api.get_candles(i, size, f2, now_ms)
         part = (r or {}).get("candles") or []
         more = (r or {}).get("has_more")
@@ -2446,6 +2479,50 @@ def _fetch_candles(i, size, frm, now_ms):
         f2 = max(c[0] for c in part) + 1
         time.sleep(0.6)
     return [allc[k] for k in sorted(allc)]
+
+
+def w200_loop():
+    """Long daily history (about 4.5 years) per stock, used for the weekly EMA 200."""
+    done_day = ""
+    while True:
+        try:
+            ids = dict(heat_live.get("ids") or {})
+            today = datetime.now(IST).strftime("%Y-%m-%d")
+            if api is None or not ids or not heat_live.get("dday") or done_day == today:
+                time.sleep(30)
+                continue
+            now_ms = int(time.time() * 1000)
+            frm = now_ms - 1700 * 86400 * 1000
+            size = getattr(SahiAPI, "CANDLE_1D", "1d")
+            store = heat_live.get("wk") or {}
+            heat_live["wk"] = store
+            n_ok = 0
+            for sym, i in ids.items():
+                for _ in range(3):
+                    try:
+                        cs = _fetch_candles(i, size, frm, now_ms, pages=20)
+                        dts, ops, cls = [], [], []
+                        for c in cs:
+                            d = datetime.fromtimestamp(c[0] / 1000.0, IST).strftime("%Y-%m-%d")
+                            if d != today:
+                                dts.append(d)
+                                ops.append(c[1] / 100.0)
+                                cls.append(c[4] / 100.0)
+                        store[sym] = [dts, ops, cls]
+                        n_ok += 1
+                        break
+                    except Exception as exc:
+                        low_ = str(exc).lower()
+                        if "429" in low_ or "ratelimit" in low_:
+                            time.sleep(15)
+                        else:
+                            heat_live["w200err"] = f"{type(exc).__name__}: {exc}"[:160]
+                            break
+                heat_live["w200n"] = n_ok
+                time.sleep(0.7)
+            done_day = today
+        except Exception:
+            time.sleep(60)
 
 
 def h2_loop():
@@ -2629,6 +2706,17 @@ def heat_loop():
                         e3d = _e200(t3c)
                     except Exception:
                         pass
+                    wkd = (heat_live.get("wk") or {}).get(sym)
+                    w200 = [None, "", None]
+                    wc2 = None
+                    if wkd:
+                        try:
+                            today_w = datetime.now(IST).strftime("%Y-%m-%d")
+                            wo2, wc2 = _agg_week(wkd[0], wkd[1], wkd[2], today_w, op_, r[1])
+                            cx = _cross_one(wo2, wc2)
+                            w200 = [_e200(wc2), cx[0], cx[1]]
+                        except Exception:
+                            pass
                     for blk in (ci, c2, cw, c3):
                         r.extend(blk if blk else [None, None, "", None])
                     r.extend([e1d, e2h, e1w, e3d])
@@ -2636,6 +2724,12 @@ def heat_loop():
                         r.extend(_cross_one(list(dop) + [op_ if op_ else dcl[-1]], list(dcl) + [r[1]]))
                     else:
                         r.extend(["", None])
+                    r.extend(w200)
+                    wlist = wc2 or wc
+                    r.extend(_rsi_macd(list(dcl) + [r[1]]) if dcl else [None] * 3)
+                    r.extend(_rsi_macd(h2[1]) if h2 else [None] * 3)
+                    r.extend(_rsi_macd(t3c) if t3c else [None] * 3)
+                    r.extend(_rsi_macd(wlist) if wlist else [None] * 3)
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
@@ -2665,6 +2759,7 @@ def main():
     threading.Thread(target=heat_loop, daemon=True).start()
     threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=h2_loop, daemon=True).start()
+    threading.Thread(target=w200_loop, daemon=True).start()
     if DHAN_CLIENT_ID and DHAN_TOKEN:
         threading.Thread(target=dhan_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
