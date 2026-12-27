@@ -933,7 +933,7 @@ function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.
  if(!e||e[0]<1)return '<div style="margin-top:10px;background:#f1f1f1;border-radius:10px;padding:9px 11px;font-size:12px;color:#6f6878">No past '+nm+' cross found for this stock</div>';
  const r=e[1]/e[0],k=e[0]<3?['#f1f1f1','#6f6878','\u2139\ufe0f']:(r>0.55?['#e8f6ee','#087b42','\u2705']:(r<0.45?['#fde8e8','#c52b2b','\u274c']:['#fff3cd','#8a6200','\u26a0\ufe0f']));
  return '<div style="margin-top:10px;background:'+k[0]+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+k[1]+'">'+k[2]+' After past '+nm+' crosses in this stock, price '+mv+' '+e[1]+' of '+e[0]+' times within 3 days<div style="font-size:11px;color:#6f6878;margin-top:2px">Few signals per stock, do not rely on this alone</div></div>';}
-function btDraw(){const el=document.getElementById('stBt');if(!el)return;
+function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.innerHTML='';return;
  if(window.stMode!=='cross'){el.innerHTML='';return;}
  const d=window.btData;
  if(!d){el.innerHTML='<div class="status" style="margin-top:10px">Backtest loading\u2026</div>';return;}
@@ -947,7 +947,7 @@ function btDraw(){const el=document.getElementById('stBt');if(!el)return;
  h+='<tr style="border-top:1px solid #f0eaf8;color:#6f6878"><td style="padding:4px 0">Any day goes up</td>';[1,3,5].forEach(function(n){const b=base(n);h+='<td style="text-align:center">'+(b?Math.round(b[1])+'%':'\u2014')+'</td>';});h+='</tr></table>';
  h+='<div style="font-size:11px;color:#6f6878;margin-top:4px">Win % = price moved in the signal direction after N days. Green = clearly better than a normal day, red = worse. Past results are not a promise.</div></div>';
  el.innerHTML=h;}
-async function btLoad(){if(window.btBusy||(window.btData&&window.btData.n))return;window.btBusy=true;try{const r=await fetch('/backtest.json',{cache:'no-store'});if(r.ok){window.btData=await r.json();}}catch(e){}window.btBusy=false;btDraw();}
+async function btLoad(){const hd=window.heatD||{},now=Date.now();if(window.btBusy)return;const done=window.btData&&window.btData.n&&hd.dn!=null&&window.btN>=hd.dn;if(done)return;if(window.btT&&now-window.btT<60000&&window.btData)return;window.btBusy=true;window.btT=now;try{const r=await fetch('/backtest.json',{cache:'no-store'});if(r.ok){window.btData=await r.json();window.btN=window.btData.n;if(window.stSel)stDraw();}}catch(e){}window.btBusy=false;}
 function stDraw(){
  if(window.stMode==='cross'){btDraw();btLoad();}else{const e0=document.getElementById('stBt');if(e0)e0.innerHTML='';}
  if(window.stMode==='ema'){emDraw();return;}
@@ -2424,7 +2424,8 @@ _bt_cache = {"t": 0, "v": None}
 
 
 def backtest_json():
-    if _bt_cache["v"] is not None and time.time() - _bt_cache["t"] < 1800:
+    cnt = len(heat_live.get("daily") or {})
+    if _bt_cache["v"] is not None and _bt_cache.get("c") == cnt and time.time() - _bt_cache["t"] < 1800:
         return _bt_cache["v"]
     r = backtest_stats()
     out = {"n": r["n"], "hz": list(r["hz"]), "rows": [], "base": [], "ps": r["ps"]}
@@ -2439,7 +2440,7 @@ def backtest_json():
         if v:
             out["base"].append([hz, round(sum(1 for x in v if x > 0) / len(v) * 100.0, 1), round(sum(v) / len(v) * 100.0, 2)])
     if r["n"]:
-        _bt_cache["v"], _bt_cache["t"] = out, time.time()
+        _bt_cache["v"], _bt_cache["t"], _bt_cache["c"] = out, time.time(), cnt
     return out
 
 
