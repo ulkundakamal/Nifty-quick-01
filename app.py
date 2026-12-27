@@ -899,6 +899,9 @@ function bsH(s){const b=s[45],l=s[46];if(b==null||l==null)return '';const t=b+l;
  if(t<=0)return '<div style="font-size:11px;color:#6f6878;margin-top:8px">Buy/Sell volume: collecting since last restart\u2026</div>';
  const bp=Math.round(b/t*100);
  return '<div style="margin-top:8px;font-size:11px;color:#6f6878">Volume split (estimate)</div><div style="display:flex;height:20px;border-radius:4px;overflow:hidden;font-size:11px;font-weight:700;color:#fff;margin-top:3px"><div style="background:#087b42;width:'+bp+'%;padding:2px 6px;white-space:nowrap;overflow:hidden;min-width:62px;box-sizing:border-box">Buy '+bp+'%</div><div style="background:#c52b2b;flex:1;padding:2px 6px;text-align:right;white-space:nowrap;overflow:hidden;min-width:62px;box-sizing:border-box">Sell '+(100-bp)+'%</div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#6f6878;margin-top:2px"><span>'+cvFmt(b)+'</span><span>'+cvFmt(l)+'</span></div>';}
+function vbH(r){let h='';const x=r[47];if(x!=null){const k=x>=1.5?'#087b42':(x<0.8?'#c52b2b':'#8a6200');h+='<br><span style="font-size:11px;font-weight:600;color:'+k+'">Vol '+x.toFixed(1)+'x avg</span>';}
+ const b=r[45],l=r[46];if(b!=null&&l!=null&&b+l>0){const p=Math.round(b/(b+l)*100);h+='<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 6px 0"><div style="background:#087b42;width:'+p+'%"></div><div style="background:#c52b2b;flex:1"></div></div><div style="font-size:10px;color:#6f6878">Buy '+p+'% \u00b7 Sell '+(100-p)+'%</div>';}
+ return h;}
 function emDraw(){
  const hh=document.getElementById('stHdr');if(hh)hh.style.display='none';
  const bar=document.getElementById('stBar'),fl=document.getElementById('stFt'),tw=document.getElementById('stTf');if(!bar)return;
@@ -924,7 +927,7 @@ function emDraw(){
 }
 function stDraw(){
  if(window.stMode==='ema'){emDraw();return;}
- {const hh=document.getElementById('stHdr');if(hh){hh.style.display='grid';const cx=window.stMode==='cross';hh.style.gridTemplateColumns=cx?'1fr 1fr 1.15fr':'1.3fr 1fr 1fr';hh.innerHTML=cx?'<span>Stock</span><span style="text-align:center">RSI \u00b7 MACD</span><span style="text-align:right">Price</span>':'<span>Stock</span><span style="text-align:right">Price</span><span style="text-align:right">Day range</span>';}}
+ {const hh=document.getElementById('stHdr');if(hh){hh.style.display='grid';const cx=window.stMode==='cross';hh.style.gridTemplateColumns=cx?'1fr 1fr 1.15fr':'1.3fr 1fr 1fr';hh.innerHTML=cx?'<span>Stock</span><span style="text-align:center">RSI \u00b7 MACD \u00b7 Vol</span><span style="text-align:right">Price</span>':'<span>Stock</span><span style="text-align:right">Price</span><span style="text-align:right">Day range</span>';}}
  const bar=document.getElementById('stBar');if(!bar||(window.stMode!=='stocks'&&window.stMode!=='cross'))return;
  const all=((window.stMode==='cross'?window.heatAll:window.heatRows)||[]).slice(),fs=window.stFlt,days=(window.stMode==='cross'?3:window.stDays);
  let up=0,dn=0;all.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
@@ -952,7 +955,7 @@ const hd=function(t,n){return '<div style="font-weight:700;font-size:13px;margin
  const rowH=function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
   const T=r[B+2],G=r[B+3];if(T&&G!=null&&G<5){const bg=T==='B'?'#dff2e6':'#fbe0e0',tx=T==='B'?'#087b42':'#c52b2b',u=cm?['d','bar','bar','w'][window.stTf]:'d';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(T==='B'?'Bullish':'Bearish')+' candle '+(G===0?(cm&&(window.stTf===1||window.stTf===2)?'now':(cm&&window.stTf===3?'this week':'today')):G+(u==='bar'?' bars ago':u+' ago'))+'</span>';}
   
-  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:'+(cm?'1fr 1fr 1.15fr':'1.3fr 1fr 1fr')+';gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div>'+(cm?'<div style="text-align:center;line-height:1.5">'+rmH(r,[33,36,39,42][window.stTf])+'</div>':'')+'<div style="text-align:right"><span style="color:'+c+'">'+r[1].toFixed(1)+'</span>'+(cm&&r[B]!=null&&r[B+1]!=null?(function(){const L=function(n,e){const d=(r[1]/e-1)*100;return '<br><span style="font-size:10.5px;color:#6f6878">'+n+' <span style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+e.toFixed(1)+'</span> <b style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span>';};return L('EMA13',r[B])+L('EMA21',r[B+1]);})():'')+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div>'+(cm?'':'<div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div>')+'</div>';};
+  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:'+(cm?'1fr 1fr 1.15fr':'1.3fr 1fr 1fr')+';gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div>'+(cm?'<div style="text-align:center;line-height:1.5">'+rmH(r,[33,36,39,42][window.stTf])+vbH(r)+'</div>':'')+'<div style="text-align:right"><span style="color:'+c+'">'+r[1].toFixed(1)+'</span>'+(cm&&r[B]!=null&&r[B+1]!=null?(function(){const L=function(n,e){const d=(r[1]/e-1)*100;return '<br><span style="font-size:10.5px;color:#6f6878">'+n+' <span style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+e.toFixed(1)+'</span> <b style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span>';};return L('EMA13',r[B])+L('EMA21',r[B+1]);})():'')+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div>'+(cm?'':'<div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div>')+'</div>';};
  if(cm){const tb=a.filter(function(r){return r[B+2]==='B';}),ts=a.filter(function(r){return r[B+2]==='S';});if(tb.length){rh+=hd('Bullish: crossed above EMA 13/21 and holding',tb.length);tb.forEach(function(r){rh+=rowH(r);});}if(ts.length){rh+=hd('Bearish: crossed below EMA 13/21 and holding',ts.length);ts.forEach(function(r){rh+=rowH(r);});}}
  else if(false){const tb=a.filter(function(r){return r[10]==='B'&&r[11]===0;}),ts=a.filter(function(r){return r[10]==='S'&&r[11]===0;});
   rh='';if(tb.length||ts.length){rh+=hd('Crossed today \u2013 Bullish EMA 9/20',tb.length);tb.forEach(function(r){rh+=rowH(r);});rh+=hd('Crossed today \u2013 Bearish EMA 9/20',ts.length);ts.forEach(function(r){rh+=rowH(r);});rh+=hd('All stocks',a.length);}
@@ -2645,6 +2648,12 @@ def daily_loop():
                                 heat_live.setdefault("topen", {})[sym] = c[1] / 100.0
                         got[sym] = closes
                         gopen[sym] = opens_
+                        try:
+                            vs_ = [float(c[5]) for c in cs if datetime.fromtimestamp(c[0] / 1000.0, IST).strftime("%Y-%m-%d") != today and len(c) > 5 and c[5]]
+                            if len(vs_) >= 5:
+                                heat_live.setdefault("avgv", {})[sym] = sum(vs_[-20:]) / len(vs_[-20:])
+                        except Exception:
+                            pass
                         heat_live.setdefault("ddates", {})[sym] = dts
                         heat_live.setdefault("ddbg", {})[sym] = {"n": len(cs), "more": more, "first": dts[0] if dts else None, "last": dts[-1] if dts else None, "tail": [[d, round(x, 2)] for d, x in zip(dts[-8:], closes[-8:])]}
                         break
@@ -2763,6 +2772,8 @@ def heat_loop():
                     r.extend(_rsi_macd(t3c) if t3c else [None] * 3)
                     r.extend(_rsi_macd(wlist) if wlist else [None] * 3)
                     r.extend(_bsv_update(sym, r[1], r[6]))
+                    av_ = (heat_live.get("avgv") or {}).get(sym)
+                    r.append(round(r[6] / av_, 2) if (av_ and r[6]) else None)
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
