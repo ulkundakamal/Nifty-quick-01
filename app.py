@@ -955,7 +955,7 @@ const hd=function(t,n){return '<div style="font-weight:700;font-size:13px;margin
  const rowH=function(r){const c=(r[2]||0)>=0?'#087b42':'#c52b2b',p=stPos(r)*100;let bd='';
   const T=r[B+2],G=r[B+3];if(T&&G!=null&&G<5){const bg=T==='B'?'#dff2e6':'#fbe0e0',tx=T==='B'?'#087b42':'#c52b2b',u=cm?['d','bar','bar','w'][window.stTf]:'d';bd='<br><span style="font-size:11px;background:'+bg+';color:'+tx+';border-radius:8px;padding:1px 7px">'+(T==='B'?'Bullish':'Bearish')+' candle '+(G===0?(cm&&(window.stTf===1||window.stTf===2)?'now':(cm&&window.stTf===3?'this week':'today')):G+(u==='bar'?' bars ago':u+' ago'))+'</span>';}
   
-  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:'+(cm?'1fr 1fr 1.15fr':'1.3fr 1fr 1fr')+';gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div>'+(cm?'<div style="text-align:center;line-height:1.5">'+rmH(r,[33,36,39,42][window.stTf])+vbH(r)+'</div>':'')+'<div style="text-align:right"><span style="color:'+c+'">'+r[1].toFixed(1)+'</span>'+(cm&&r[B]!=null&&r[B+1]!=null?(function(){const L=function(n,e){const d=(r[1]/e-1)*100;return '<br><span style="font-size:10.5px;color:#6f6878">'+n+' <span style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+e.toFixed(1)+'</span> <b style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span>';};return L('EMA13',r[B])+L('EMA21',r[B+1])+(r[48]!=null?L('Pivot',r[48]):'');})():'')+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div>'+(cm?'':'<div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div>')+'</div>';};
+  return '<div onclick="stPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="display:grid;grid-template-columns:'+(cm?'1fr 1fr 1.15fr':'1.3fr 1fr 1fr')+';gap:4px;align-items:center;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;background:'+(window.stSel===r[0]?'#f6f0fd':'transparent')+'"><div><b>'+hEsc(r[0])+'</b>'+bd+'</div>'+(cm?'<div style="text-align:center;line-height:1.5">'+rmH(r,[33,36,39,42][window.stTf])+vbH(r)+'</div>':'')+'<div style="text-align:right"><span style="color:'+c+'">'+r[1].toFixed(1)+'</span>'+(cm&&r[B]!=null&&r[B+1]!=null?(function(){const L=function(n,e){const d=(r[1]/e-1)*100;return '<br><span style="font-size:10.5px;color:#6f6878">'+n+' <span style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+e.toFixed(1)+'</span> <b style="color:'+(d>=0?'#087b42':'#c52b2b')+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span>';};return L('EMA13',r[B])+L('EMA21',r[B+1])+(r[[48,49,50,51][window.stTf]]!=null?L('Pivot',r[[48,49,50,51][window.stTf]]):'');})():'')+'<br><span style="font-size:11px;color:'+c+'">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</span></div>'+(cm?'':'<div style="height:6px;background:#eee;border-radius:3px;position:relative"><span style="position:absolute;left:'+p.toFixed(0)+'%;top:-2px;width:3px;height:10px;background:'+c+';border-radius:1px;transform:translateX(-50%)"></span></div>')+'</div>';};
  if(cm){const tb=a.filter(function(r){return r[B+2]==='B';}),ts=a.filter(function(r){return r[B+2]==='S';});if(tb.length){rh+=hd('Bullish: crossed above EMA 13/21 and holding',tb.length);tb.forEach(function(r){rh+=rowH(r);});}if(ts.length){rh+=hd('Bearish: crossed below EMA 13/21 and holding',ts.length);ts.forEach(function(r){rh+=rowH(r);});}}
  else if(false){const tb=a.filter(function(r){return r[10]==='B'&&r[11]===0;}),ts=a.filter(function(r){return r[10]==='S'&&r[11]===0;});
   rh='';if(tb.length||ts.length){rh+=hd('Crossed today \u2013 Bullish EMA 9/20',tb.length);tb.forEach(function(r){rh+=rowH(r);});rh+=hd('Crossed today \u2013 Bearish EMA 9/20',ts.length);ts.forEach(function(r){rh+=rowH(r);});rh+=hd('All stocks',a.length);}
@@ -2306,6 +2306,39 @@ def _heat_row(sym, q):
             None if vol is None else int(vol), None if not prev else round(prev / 100.0, 2)]
 
 
+def _pivot_prev(dates, his, los, cls, kind, today_s):
+    """Traditional pivot (H+L+C)/3 of the previous calendar month ('M') or previous ISO week ('W')."""
+    try:
+        if not dates or not (len(dates) == len(his) == len(los) == len(cls)):
+            return None
+        t = datetime.strptime(today_s, "%Y-%m-%d")
+        if kind == "M":
+            cur = t.strftime("%Y-%m")
+            key = lambda d: d[:7]
+        else:
+            cur = "%d-%02d" % t.isocalendar()[:2]
+            key = lambda d: "%d-%02d" % datetime.strptime(d, "%Y-%m-%d").isocalendar()[:2]
+        groups = {}
+        order = []
+        for i, d in enumerate(dates):
+            k = key(d)
+            if k >= cur:
+                continue
+            if k not in groups:
+                groups[k] = []
+                order.append(k)
+            groups[k].append(i)
+        if not order:
+            return None
+        idx = groups[max(order)]
+        h = max(his[i] for i in idx)
+        l = min(los[i] for i in idx)
+        c = cls[idx[-1]]
+        return round((h + l + c) / 3.0, 2)
+    except Exception:
+        return None
+
+
 def _bsv_update(sym, price, vol):
     """Tick rule: volume traded since the last poll counts as Buy if price rose, Sell if it fell
     (unchanged price keeps the last side). Counts start from server start / new day."""
@@ -2638,11 +2671,15 @@ def daily_loop():
                         closes = []
                         opens_ = []
                         dts = []
+                        his_ = []
+                        los_ = []
                         for c in cs:
                             d = datetime.fromtimestamp(c[0] / 1000.0, IST).strftime("%Y-%m-%d")
                             if d != today:
                                 closes.append(c[4] / 100.0)
                                 opens_.append(c[1] / 100.0)
+                                his_.append(c[2] / 100.0)
+                                los_.append(c[3] / 100.0)
                                 dts.append(d)
                             else:
                                 heat_live.setdefault("topen", {})[sym] = c[1] / 100.0
@@ -2661,6 +2698,7 @@ def daily_loop():
                         except Exception:
                             pass
                         heat_live.setdefault("ddates", {})[sym] = dts
+                        heat_live.setdefault("dhl", {})[sym] = (his_, los_)
                         heat_live.setdefault("ddbg", {})[sym] = {"n": len(cs), "more": more, "first": dts[0] if dts else None, "last": dts[-1] if dts else None, "tail": [[d, round(x, 2)] for d, x in zip(dts[-8:], closes[-8:])]}
                         break
                     except Exception as exc:
@@ -2780,7 +2818,13 @@ def heat_loop():
                     r.extend(_bsv_update(sym, r[1], r[6]))
                     av_ = (heat_live.get("avgv") or {}).get(sym)
                     r.append(round(r[6] / av_, 2) if (av_ and r[6]) else None)
-                    r.append((heat_live.get("pivot") or {}).get(sym))
+                    hl_ = (heat_live.get("dhl") or {}).get(sym)
+                    pv_m = pv_w = None
+                    if hl_ and dd:
+                        _t = datetime.now(IST).strftime("%Y-%m-%d")
+                        pv_m = _pivot_prev(dd, hl_[0], hl_[1], list(dcl), "M", _t)
+                        pv_w = _pivot_prev(dd, hl_[0], hl_[1], list(dcl), "W", _t)
+                    r.extend([pv_m, pv_w, pv_m, None])
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
