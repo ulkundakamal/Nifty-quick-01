@@ -858,7 +858,7 @@ function heatDraw(){
  if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
   dt.innerHTML='<div style="background:#f4f1f8;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">'+hEsc(s[0])+'</b><b style="font-size:18px;color:'+c+'">'+s[1].toFixed(2)+'</b></div>'+
    (s[2]==null?'':'<div style="font-size:13px;color:'+c+'">'+sg+s[2].toFixed(2)+' ('+sg+s[3].toFixed(2)+'%) vs previous close '+(s[7]==null?'':s[7].toFixed(2))+'</div>')+
-   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">Day high</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(2))+'</div><div><span style="color:#6f6878">Day low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(2))+'</div><div><span style="color:#6f6878">Volume</span><br>'+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div>'+bsH(s)+pvH(s)+'</div>';
+   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">Day high</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(2))+'</div><div><span style="color:#6f6878">Day low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(2))+'</div><div><span style="color:#6f6878">Volume</span><br>'+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div>'+bsH(s)+pvH(s)+btBoth(s)+'</div>';
  }else dt.innerHTML='<div class="status" style="margin-top:6px">Tap a stock to see details</div>';
  const wp=rows.filter(function(r){return r[3]!=null;}),gn=wp.slice(0,3),ls=wp.slice(-3).reverse();
  const f=function(a,col){return a.map(function(r){return hEsc(r[0])+' '+(r[3]>=0?'+':'')+r[3].toFixed(2)+'%';}).join('<br>');};
@@ -928,11 +928,16 @@ function emDraw(){
  document.getElementById('stRows').innerHTML=rh;
  document.getElementById('stNote').textContent=(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).';
 }
-function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.stBase,side=s[B+2]||'B',e=(d.ps[s[0]]||{})[side];
+function btBox(sym,side,mt){const d=window.btData,e=((d.ps||{})[sym]||{})[side];
  const nm=side==='B'?'bullish':'bearish',mv=side==='B'?'rose':'fell';
- if(!e||e[0]<1)return '<div style="margin-top:10px;background:#f1f1f1;border-radius:10px;padding:9px 11px;font-size:12px;color:#6f6878">No past '+nm+' cross found for this stock</div>';
+ if(!e||e[0]<1)return '<div style="margin-top:'+mt+'px;background:#f1f1f1;border-radius:10px;padding:9px 11px;font-size:12px;color:#6f6878">No past '+nm+' cross found for this stock</div>';
  const r=e[1]/e[0],k=e[0]<10?['#f1f1f1','#6f6878','\u2139\ufe0f']:(r>0.55?['#e8f6ee','#087b42','\u2705']:(r<0.45?['#fde8e8','#c52b2b','\u274c']:['#fff3cd','#8a6200','\u26a0\ufe0f']));
- return '<div style="margin-top:10px;background:'+k[0]+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+k[1]+'">'+k[2]+' After past '+nm+' crosses in this stock, price '+mv+' '+e[1]+' of '+e[0]+' times within 3 days<div style="font-size:11px;color:#6f6878;margin-top:2px">Few signals per stock, do not rely on this alone</div></div>';}
+ return '<div style="margin-top:'+mt+'px;background:'+k[0]+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+k[1]+'">'+k[2]+' After past '+nm+' crosses in this stock, price '+mv+' '+e[1]+' of '+e[0]+' times within 3 days</div>';}
+const BTNOTE='<div style="font-size:11px;color:#6f6878;margin-top:4px">Few signals per stock, do not rely on this alone</div>';
+function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.stBase,side=s[B+2]||'B';
+ return btBox(s[0],side,10)+BTNOTE;}
+function btBoth(s){const d=window.btData;if(!d||!d.ps){btLoad();return '<div style="margin-top:10px;font-size:12px;color:#6f6878">Loading past cross results\u2026</div>';}
+ return btBox(s[0],'B',10)+btBox(s[0],'S',6)+BTNOTE;}
 function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.innerHTML='';return;
  if(window.stMode!=='cross'){el.innerHTML='';return;}
  const d=window.btData;
@@ -947,7 +952,7 @@ function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.inne
  h+='<tr style="border-top:1px solid #f0eaf8;color:#6f6878"><td style="padding:4px 0">Any day goes up</td>';[1,3,5].forEach(function(n){const b=base(n);h+='<td style="text-align:center">'+(b?Math.round(b[1])+'%':'\u2014')+'</td>';});h+='</tr></table>';
  h+='<div style="font-size:11px;color:#6f6878;margin-top:4px">Win % = price moved in the signal direction after N days. Green = clearly better than a normal day, red = worse. Past results are not a promise.</div></div>';
  el.innerHTML=h;}
-async function btLoad(){const hd=window.heatD||{},now=Date.now();if(window.btBusy)return;const done=window.btData&&window.btData.n&&hd.dn!=null&&window.btN>=hd.dn;if(done)return;if(window.btT&&now-window.btT<60000&&window.btData)return;window.btBusy=true;window.btT=now;try{const r=await fetch('/backtest.json',{cache:'no-store'});if(r.ok){window.btData=await r.json();window.btN=window.btData.n;if(window.stSel)stDraw();}}catch(e){}window.btBusy=false;}
+async function btLoad(){const hd=window.heatD||{},now=Date.now();if(window.btBusy)return;const done=window.btData&&window.btData.n&&hd.dn!=null&&window.btN>=hd.dn;if(done)return;if(window.btT&&now-window.btT<60000&&window.btData)return;window.btBusy=true;window.btT=now;try{const r=await fetch('/backtest.json',{cache:'no-store'});if(r.ok){window.btData=await r.json();window.btN=window.btData.n;if(window.stSel)stDraw();if(window.heatSel)heatDraw();}}catch(e){}window.btBusy=false;}
 function stDraw(){
  if(window.stMode==='cross'){btDraw();btLoad();}else{const e0=document.getElementById('stBt');if(e0)e0.innerHTML='';}
  if(window.stMode==='ema'){emDraw();return;}
