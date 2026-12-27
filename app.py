@@ -218,7 +218,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 </style>
 </head>
 <body>
-<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="display:flex;gap:6px;margin-top:9px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdS" onclick="setMode('stocks')">Stocks</button><button id="mdI" onclick="setMode('cross')">Intraday</button><button id="mdE" onclick="setMode('ema')">EMA 200</button></div></header>
+<header><h1>📈 NIFTY Quick OI</h1><div class="sub">NIFTY 50 · Live data · auto refresh</div><div id="modeSw" style="display:flex;gap:6px;margin-top:9px"><button id="mdN" onclick="setMode('nifty')">Nifty</button><button id="mdS" onclick="setMode('stocks')">Nifty Live</button><button id="mdI" onclick="setMode('cross')">Intraday</button><button id="mdE" onclick="setMode('ema')">EMA 200</button></div></header>
 <div id="navBar"><button onclick="navGo('top')">Top</button><button onclick="navGo('sigPanel')">Signal</button><button onclick="navGo('pTod')">Today OI</button><button onclick="navGo('pSw')">Strike-wise</button><button onclick="navGo('pCan')">Candles</button><button onclick="navGo('pChg')">Change OI</button><button onclick="navGo('pStr')">Strikes</button><button onclick="navGo('pPvb')">Price/Vol</button></div>
 <main id="niftyMain">
 <div id="warnBox" style="display:none;background:#fde2e2;border:1px solid #e08a8a;color:#8a1c1c;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700"></div>
