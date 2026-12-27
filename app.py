@@ -857,7 +857,7 @@ function heatDraw(){
  if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
   dt.innerHTML='<div style="background:#f4f1f8;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">'+hEsc(s[0])+'</b><b style="font-size:18px;color:'+c+'">'+s[1].toFixed(2)+'</b></div>'+
    (s[2]==null?'':'<div style="font-size:13px;color:'+c+'">'+sg+s[2].toFixed(2)+' ('+sg+s[3].toFixed(2)+'%) vs previous close '+(s[7]==null?'':s[7].toFixed(2))+'</div>')+
-   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">Day high</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(2))+'</div><div><span style="color:#6f6878">Day low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(2))+'</div><div><span style="color:#6f6878">Volume</span><br>'+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div>'+bsH(s)+'</div>';
+   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">Day high</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(2))+'</div><div><span style="color:#6f6878">Day low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(2))+'</div><div><span style="color:#6f6878">Volume</span><br>'+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div></div>'+bsH(s)+pvH(s)+'</div>';
  }else dt.innerHTML='<div class="status" style="margin-top:6px">Tap a stock to see details</div>';
  const wp=rows.filter(function(r){return r[3]!=null;}),gn=wp.slice(0,3),ls=wp.slice(-3).reverse();
  const f=function(a,col){return a.map(function(r){return hEsc(r[0])+' '+(r[3]>=0?'+':'')+r[3].toFixed(2)+'%';}).join('<br>');};
@@ -895,6 +895,8 @@ function stPos(r){return (r[5]!=null&&r[4]!=null&&r[4]>r[5])?(r[1]-r[5])/(r[4]-r
 function stPick(sym){window.stSel=(window.stSel===sym?null:sym);stDraw();}
 function rmH(r,i){if(!r||r[i]==null)return '<span style="color:#aaa">\u2014</span>';const v=r[i],rc=v>=51?'#087b42':(v<=49?'#c52b2b':'#8a6200'),rb=v>=51?'#dff3e6':(v<=49?'#fbe0e0':'#fff3cd'),m=r[i+1],h=r[i+2],f=function(x){return x==null?'\u2014':(x>=0?'+':'')+x.toFixed(2)+'%';},k=function(x){return x==null?'#888':(x>=0?'#087b42':'#c52b2b');};
  return '<span style="background:'+rb+';color:'+rc+';border-radius:6px;padding:1px 6px;font-size:11px">RSI '+v.toFixed(1)+'</span><br><span style="font-size:11px;color:'+k(m)+'">MACD '+f(m)+'</span><br><span style="font-size:11px;color:'+k(h)+'">Hist '+f(h)+'</span>';}
+function pvH(s){const p=s[52];if(p==null||s[1]==null)return '';const d=(s[1]/p-1)*100,k=d>=0?'#087b42':'#c52b2b';
+ return '<div style="margin-top:8px;display:flex;justify-content:space-between;font-size:12px"><span style="color:#6f6878">Pivot (daily)</span><span><span style="color:'+k+'">'+p.toFixed(1)+'</span> <b style="color:'+k+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span></div>';}
 function bsH(s){const b=s[45],l=s[46];if(b==null||l==null)return '';const t=b+l;
  if(t<=0)return '<div style="font-size:11px;color:#6f6878;margin-top:8px">Buy/Sell volume: collecting since last restart\u2026</div>';
  const bp=Math.round(b/t*100);
@@ -2825,6 +2827,13 @@ def heat_loop():
                         pv_m = _pivot_prev(dd, hl_[0], hl_[1], list(dcl), "M", _t)
                         pv_w = _pivot_prev(dd, hl_[0], hl_[1], list(dcl), "W", _t)
                     r.extend([pv_m, pv_w, pv_m, None])
+                    pv_d = None
+                    try:
+                        if hl_ and dcl and len(hl_[0]) == len(dcl):
+                            pv_d = round((hl_[0][-1] + hl_[1][-1] + dcl[-1]) / 3.0, 2)
+                    except Exception:
+                        pv_d = None
+                    r.append(pv_d)
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
