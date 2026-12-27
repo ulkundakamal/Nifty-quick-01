@@ -931,7 +931,7 @@ function emDraw(){
 function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.stBase,side=s[B+2]||'B',e=(d.ps[s[0]]||{})[side];
  const nm=side==='B'?'bullish':'bearish',mv=side==='B'?'rose':'fell';
  if(!e||e[0]<1)return '<div style="margin-top:10px;background:#f1f1f1;border-radius:10px;padding:9px 11px;font-size:12px;color:#6f6878">No past '+nm+' cross found for this stock</div>';
- const r=e[1]/e[0],k=e[0]<3?['#f1f1f1','#6f6878','\u2139\ufe0f']:(r>0.55?['#e8f6ee','#087b42','\u2705']:(r<0.45?['#fde8e8','#c52b2b','\u274c']:['#fff3cd','#8a6200','\u26a0\ufe0f']));
+ const r=e[1]/e[0],k=e[0]<10?['#f1f1f1','#6f6878','\u2139\ufe0f']:(r>0.55?['#e8f6ee','#087b42','\u2705']:(r<0.45?['#fde8e8','#c52b2b','\u274c']:['#fff3cd','#8a6200','\u26a0\ufe0f']));
  return '<div style="margin-top:10px;background:'+k[0]+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+k[1]+'">'+k[2]+' After past '+nm+' crosses in this stock, price '+mv+' '+e[1]+' of '+e[0]+' times within 3 days<div style="font-size:11px;color:#6f6878;margin-top:2px">Few signals per stock, do not rely on this alone</div></div>';}
 function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.innerHTML='';return;
  if(window.stMode!=='cross'){el.innerHTML='';return;}
