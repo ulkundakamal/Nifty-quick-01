@@ -1010,6 +1010,12 @@ function navGo(id){
  setTimeout(function(){e.scrollIntoView({behavior:'smooth',block:'start'});},60);
 }
 load();setInterval(load,5000);
+
+(function(){const ORD=['nifty','stocks','cross','ema'];let sx=0,sy=0,st=0,ok=false;
+function hs(el){while(el&&el!==document.body){if(el.scrollWidth>el.clientWidth+4){const o=getComputedStyle(el).overflowX;if(o==='auto'||o==='scroll')return true;}el=el.parentElement;}return false;}
+document.addEventListener('touchstart',function(e){if(e.touches.length!==1){ok=false;return;}const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();ok=!hs(e.target)&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName);},{passive:true});
+document.addEventListener('touchend',function(e){if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Date.now()-st>700||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6)return;
+ let k=ORD.indexOf(window.stMode);if(k<0)return;k+=dx<0?1:-1;if(k<0||k>=ORD.length)return;setMode(ORD[k]);try{window.scrollTo(0,0);}catch(x){}},{passive:true});})();
 </script>
 </body>
 </html>"""
