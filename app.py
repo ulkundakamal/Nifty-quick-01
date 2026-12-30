@@ -866,7 +866,7 @@ function heatDraw(){
 }
 async function heatLoad(){try{const r=await fetch('/heat',{cache:'no-store'});if(!r.ok)return;const j=await r.json();window.heatAll=j.rows||[];const n5=j.n50?new Set(j.n50):null;window.heatRows=n5?window.heatAll.filter(function(r){return n5.has(r[0]);}):window.heatAll;window.heatErr=j.err||'';window.heatD=j;heatDraw();stDraw();}catch(e){}}
 heatLoad();setInterval(heatLoad,8000);
-window.stFlt=0;window.stCr=0;window.stTf=0;window.stE=0;window.emSide=0;window.emTf=0;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
+window.stFlt=0;window.stCr=3;window.stTf=0;window.stE=0;window.emSide=0;window.emTf=0;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
 const ST_F=['All','Gainers','Losers','Near day high','Near day low','Volume','Bullish candle','Bearish candle'];
 function setMode(m){
  window.stMode=m;try{localStorage.setItem('mode',m);}catch(x){}
