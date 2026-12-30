@@ -918,16 +918,16 @@ function emDraw(){
  const loading=wk?(hd.w200n!=null&&hd.w200n<hd.dtot):(hd.dn!=null&&hd.dn<hd.dtot);
  const lmsg=wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
  bar.innerHTML=(window.heatAll||[]).length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up.length/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Cross up '+up.length+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Cross down '+dn.length+'</div></div>':'<div class="status">'+(loading?lmsg:'Collecting stock prices\u2026')+'</div>';
- let h='';[['Cross up',0],['Cross down',1],['All 3: 9/21/200',2]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
+ let h='';[['Cross up',0],['Cross down',1],['All 3: 9/21/200',2],['Long: 50/200',3]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
  fl.innerHTML=h;fl.style.flexWrap='wrap';fl.style.whiteSpace='normal';
- const A3=window.emSide===2;
- const L=A3?(wk?[]:(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[24]!=null&&((r[57]==='B'&&r[58]==='U')||(r[57]==='S'&&r[58]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[24]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
+ const A3=window.emSide===2,G5=window.emSide===3,GI=wk?63:59;
+ const L=G5?(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[GI+3]!=null&&(r[GI]==='U'||r[GI]==='D');}).map(function(r){return {r:r,d:(r[1]/r[GI+3]-1)*100};}).sort(function(a,b){return (a.r[GI]==='U'?0:1)-(b.r[GI]==='U'?0:1)||a.r[GI+1]-b.r[GI+1];}):A3?(wk?[]:(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[24]!=null&&((r[57]==='B'&&r[58]==='U')||(r[57]==='S'&&r[58]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[24]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
  let rh='';
- if(!L.length)rh='<div class="status" style="padding:10px">'+(A3?(wk?'This filter works on 1 Day only':(loading?lmsg:'No stock has all signals today. This is very rare, so an empty list is normal')):(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles'))+'</div>';
- else rh=A3?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">Candle + EMA9 cross over 21 and 200 today ('+L.length+')</div>':'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:'+(window.emSide===0?'#087b42':'#c52b2b')+'">Candle crossed '+(window.emSide===0?'above':'below')+' EMA 200 ('+L.length+')</div>';
- L.forEach(function(x){const r=x.r,TT=A3?r[57]:r[IT],g=A3?0:r[IA],c=TT==='B'?'#087b42':'#c52b2b',bg=TT==='B'?'#dff3e6':'#fbe0e0',u=wk?'w':'d';rh+='<div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(TT==='B'?'up':'down')+' '+(g===0?(wk?'this week':'today'):g+u+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,wk?42:33)+'</div><div style="text-align:right"><div style="font-size:15px;color:'+c+'">'+r[1]+'</div><div style="font-size:11px;color:'+c+'">EMA 200 '+r[IE]+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div>'+(A3?'<div style="font-size:11px;color:#6f6878">EMA9 '+r[8]+' \u00b7 EMA21 '+r[9]+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA9 crossed '+(TT==='B'?'above':'below')+' 21 and 200</div>':'')+'</div></div>';});
+ if(!L.length)rh='<div class="status" style="padding:10px">'+(G5?(loading?lmsg:'No stock crossed EMA 50 and 200 in the last 3 candles. This is rare, so an empty list is normal'):A3?(wk?'This filter works on 1 Day only':(loading?lmsg:'No stock has all signals today. This is very rare, so an empty list is normal')):(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles'))+'</div>';
+ else rh=G5?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">EMA 50 crossed EMA 200 in the last 3 candles ('+L.length+')</div>':A3?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">Candle + EMA9 cross over 21 and 200 today ('+L.length+')</div>':'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:'+(window.emSide===0?'#087b42':'#c52b2b')+'">Candle crossed '+(window.emSide===0?'above':'below')+' EMA 200 ('+L.length+')</div>';
+ L.forEach(function(x){const r=x.r,TT=G5?(r[GI]==='U'?'B':'S'):A3?r[57]:r[IT],g=G5?r[GI+1]:A3?0:r[IA],c=TT==='B'?'#087b42':'#c52b2b',bg=TT==='B'?'#dff3e6':'#fbe0e0',u=wk?'w':'d';rh+='<div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(TT==='B'?'up':'down')+' '+(g===0?(wk?'this week':'today'):g+u+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,wk?42:33)+'</div><div style="text-align:right"><div style="font-size:15px;color:'+c+'">'+r[1]+'</div><div style="font-size:11px;color:'+c+'">EMA 200 '+(G5?r[GI+3]:r[IE])+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div>'+(G5?'<div style="font-size:11px;color:#6f6878">EMA50 '+r[GI+2]+' \u00b7 EMA200 '+r[GI+3]+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA50 crossed '+(TT==='B'?'above':'below')+' EMA200</div>':A3?'<div style="font-size:11px;color:#6f6878">EMA9 '+r[8]+' \u00b7 EMA21 '+r[9]+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA9 crossed '+(TT==='B'?'above':'below')+' 21 and 200</div>':'')+'</div></div>';});
  document.getElementById('stRows').innerHTML=rh;
- document.getElementById('stNote').textContent=(A3?'All 3: today\'s daily candle opens beyond EMA 9, 21 and 200 and closes beyond all three, and EMA9 also crosses both EMA21 and EMA200 the same day. Very rare, so the list is usually empty. ':'')+(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).';
+ document.getElementById('stNote').textContent=(G5?'Long: EMA 50 crossed EMA 200 (golden cross = up, death cross = down) within the last 3 '+(wk?'weekly':'daily')+' candles. Slow and rare, meant for the long-term direction. ':'')+(A3?'All 3: today\'s daily candle opens beyond EMA 9, 21 and 200 and closes beyond all three, and EMA9 also crosses both EMA21 and EMA200 the same day. Very rare, so the list is usually empty. ':'')+(G5?'':(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).');
 }
 function btBox(sym,side,mt){const d=window.btData,e=((d.ps||{})[sym]||{})[side];
  const nm=side==='B'?'bullish':'bearish',mv=side==='B'?'rose':'fell';
@@ -2679,6 +2679,27 @@ def _emx3(cls):
     return ""
 
 
+def _gx(cls, look=3):
+    """EMA50 vs EMA200 cross within the last `look` bars: [dir 'U'/'D'/'', bars_ago, ema50, ema200]."""
+    try:
+        if not cls or len(cls) < 202:
+            return ["", None, None, None]
+        e5, e2 = _ema_series(cls, 50), _ema_series(cls, 200)
+        n = len(cls)
+        for k in range(look):
+            i = n - 1 - k
+            a0, a1, b0, b1 = e5[i - 1], e5[i], e2[i - 1], e2[i]
+            if None in (a0, a1, b0, b1):
+                continue
+            if a0 <= b0 and a1 > b1:
+                return ["U", k, round(e5[-1], 2), round(e2[-1], 2)]
+            if a0 >= b0 and a1 < b1:
+                return ["D", k, round(e5[-1], 2), round(e2[-1], 2)]
+        return ["", None, round(e5[-1], 2), round(e2[-1], 2)]
+    except Exception:
+        return ["", None, None, None]
+
+
 def _e200(cls):
     if not cls or len(cls) < 200:
         return None
@@ -3056,6 +3077,8 @@ def heat_loop():
                     ])
                     r.append(_cross3(list(dop) + [op_ if op_ else dcl[-1]], list(dcl) + [r[1]]) if (dcl and len(dcl) == len(dop)) else "")
                     r.append(_emx3(list(dcl) + [r[1]]) if dcl else "")
+                    r.extend(_gx(list(dcl) + [r[1]]) if dcl else ["", None, None, None])
+                    r.extend(_gx(wc2) if wc2 else ["", None, None, None])
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
