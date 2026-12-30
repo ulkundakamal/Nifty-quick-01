@@ -1736,13 +1736,21 @@ class Handler(BaseHTTPRequestHandler):
             for rr in heat_live.get("rows") or []:
                 if rr[0] == sym:
                     ltp = rr[1]
-            out = {"sym": sym, "ltp": ltp, "info": dbg}
+            out = {"sym": sym, "ltp": ltp}
             if cl and ltp is not None:
                 seq = list(cl) + [ltp]
-                e9, e20 = _ema_series(seq, 9), _ema_series(seq, 20)
-                dts = [x[0] for x in dbg.get("tail", [])] + ["LIVE"]
-                out["last10"] = [{"i": len(seq) - 10 + k, "close": round(seq[-10 + k], 2), "ema9": round(e9[-10 + k], 2) if e9 and e9[-10 + k] is not None else None, "ema20": round(e20[-10 + k], 2) if e20 and e20[-10 + k] is not None else None} for k in range(10) if len(seq) >= 10 and len(e20) >= 10]
-                out["result"] = _cross_info(cl, (heat_live.get("dopen") or {}).get(sym) or [], ltp, (heat_live.get("topen") or {}).get(sym))
+                dts = list((heat_live.get("ddates") or {}).get(sym) or [])
+                e1, e2 = _ema_series(seq, EMA_FAST), _ema_series(seq, EMA_SLOW)
+                n = min(8, len(seq))
+                rows_ = []
+                for k in range(-n, 0):
+                    dt = dts[k + 1] if (len(dts) == len(cl) and k + 1 < 0) else "LIVE"
+                    rows_.append({"date": dt, "close": round(seq[k], 2), "ema13": round(e1[k], 2) if e1[k] is not None else None, "ema23": round(e2[k], 2) if e2[k] is not None else None})
+                out["last_bars"] = rows_
+                out["bars_total"] = len(seq)
+                out["emx_last"] = _emx_last(seq)
+            else:
+                out["note"] = "no daily data for this symbol yet"
             body = json.dumps(out, indent=1).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/rawheat":
