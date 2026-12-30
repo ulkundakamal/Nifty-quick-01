@@ -921,13 +921,13 @@ function emDraw(){
  let h='';[['Cross up',0],['Cross down',1],['All 3: 13/23/200',2]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
  fl.innerHTML=h;fl.style.flexWrap='wrap';fl.style.whiteSpace='normal';
  const A3=window.emSide===2;
- const L=A3?(wk?[]:(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[24]!=null&&(r[57]==='B'||r[57]==='S');}).map(function(r){return {r:r,d:(r[1]/r[24]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
+ const L=A3?(wk?[]:(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[24]!=null&&((r[57]==='B'&&r[58]==='U')||(r[57]==='S'&&r[58]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[24]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
  let rh='';
- if(!L.length)rh='<div class="status" style="padding:10px">'+(A3?(wk?'This filter works on 1 Day only':(loading?lmsg:'No stock crossed all three (EMA 13, 23, 200) today')):(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles'))+'</div>';
- else rh=A3?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">Candle crossed EMA 13, 23 and 200 today ('+L.length+')</div>':'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:'+(window.emSide===0?'#087b42':'#c52b2b')+'">Candle crossed '+(window.emSide===0?'above':'below')+' EMA 200 ('+L.length+')</div>';
- L.forEach(function(x){const r=x.r,TT=A3?r[57]:r[IT],g=A3?0:r[IA],c=TT==='B'?'#087b42':'#c52b2b',bg=TT==='B'?'#dff3e6':'#fbe0e0',u=wk?'w':'d';rh+='<div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(TT==='B'?'up':'down')+' '+(g===0?(wk?'this week':'today'):g+u+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,wk?42:33)+'</div><div style="text-align:right"><div style="font-size:15px;color:'+c+'">'+r[1]+'</div><div style="font-size:11px;color:'+c+'">EMA 200 '+r[IE]+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div>'+(A3?'<div style="font-size:11px;color:#6f6878">EMA13 '+r[8]+' \u00b7 EMA23 '+r[9]+'</div>':'')+'</div></div>';});
+ if(!L.length)rh='<div class="status" style="padding:10px">'+(A3?(wk?'This filter works on 1 Day only':(loading?lmsg:'No stock has all signals today. This is very rare, so an empty list is normal')):(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles'))+'</div>';
+ else rh=A3?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">Candle + EMA13 cross over 23 and 200 today ('+L.length+')</div>':'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:'+(window.emSide===0?'#087b42':'#c52b2b')+'">Candle crossed '+(window.emSide===0?'above':'below')+' EMA 200 ('+L.length+')</div>';
+ L.forEach(function(x){const r=x.r,TT=A3?r[57]:r[IT],g=A3?0:r[IA],c=TT==='B'?'#087b42':'#c52b2b',bg=TT==='B'?'#dff3e6':'#fbe0e0',u=wk?'w':'d';rh+='<div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(TT==='B'?'up':'down')+' '+(g===0?(wk?'this week':'today'):g+u+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,wk?42:33)+'</div><div style="text-align:right"><div style="font-size:15px;color:'+c+'">'+r[1]+'</div><div style="font-size:11px;color:'+c+'">EMA 200 '+r[IE]+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div>'+(A3?'<div style="font-size:11px;color:#6f6878">EMA13 '+r[8]+' \u00b7 EMA23 '+r[9]+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA13 crossed '+(TT==='B'?'above':'below')+' 23 and 200</div>':'')+'</div></div>';});
  document.getElementById('stRows').innerHTML=rh;
- document.getElementById('stNote').textContent=(A3?'All 3: today\'s daily candle opens beyond EMA 13, EMA 23 and EMA 200 and closes beyond all three on the other side. Rare, so the list is often empty. ':'')+(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).';
+ document.getElementById('stNote').textContent=(A3?'All 3: today\'s daily candle opens beyond EMA 13, 23 and 200 and closes beyond all three, and EMA13 also crosses both EMA23 and EMA200 the same day. Very rare, so the list is usually empty. ':'')+(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).';
 }
 function btBox(sym,side,mt){const d=window.btData,e=((d.ps||{})[sym]||{})[side];
  const nm=side==='B'?'bullish':'bearish',mv=side==='B'?'rose':'fell';
@@ -2617,9 +2617,10 @@ def _emx_last(cls):
         a0, b0, a1, b1 = e1[-2], e2[-2], e1[-1], e2[-1]
         if None in (a0, b0, a1, b1):
             return ""
-        if a0 <= b0 and a1 > b1:
+        gap = abs(cls[-1]) * 0.001  # clear cross: EMA13 must be at least 0.1% of price beyond EMA23
+        if a0 <= b0 + 1e-9 and a1 - b1 > gap:
             return "U"
-        if a0 >= b0 and a1 < b1:
+        if a0 >= b0 - 1e-9 and b1 - a1 > gap:
             return "D"
     except Exception:
         pass
@@ -2642,6 +2643,27 @@ def _cross3(ops, cls):
             return "B"
         if ops[-1] > hi and cls[-1] < lo:
             return "S"
+    except Exception:
+        pass
+    return ""
+
+
+def _emx3(cls):
+    """EMA13 crossed BOTH EMA23 and EMA200 on the last bar: 'U' (above both), 'D' (below both) or ''."""
+    try:
+        if not cls or len(cls) < 202:
+            return ""
+        e1, e2, e3 = _ema_series(cls, EMA_FAST), _ema_series(cls, EMA_SLOW), _ema_series(cls, 200)
+        if not e1 or not e2 or not e3:
+            return ""
+        a0, a1 = e1[-2], e1[-1]
+        b0, b1, c0, c1 = e2[-2], e2[-1], e3[-2], e3[-1]
+        if None in (a0, a1, b0, b1, c0, c1):
+            return ""
+        if a0 <= b0 and a1 > b1 and a0 <= c0 and a1 > c1:
+            return "U"
+        if a0 >= b0 and a1 < b1 and a0 >= c0 and a1 < c1:
+            return "D"
     except Exception:
         pass
     return ""
@@ -2819,7 +2841,7 @@ def h2_loop():
 
 
 def daily_loop():
-    """Once a day: download ~130 days of daily candles for every Nifty 50 stock (2 calls/s limit)."""
+    """Once a day: download ~900 days of daily candles for every Nifty 50 stock (2 calls/s limit)."""
     while True:
         try:
             today = datetime.now(IST).strftime("%Y-%m-%d")
@@ -2828,7 +2850,7 @@ def daily_loop():
                 time.sleep(20)
                 continue
             now_ms = int(time.time() * 1000)
-            frm = now_ms - 330 * 86400 * 1000
+            frm = now_ms - 900 * 86400 * 1000
             size = getattr(SahiAPI, "CANDLE_1D", "1d")
             got = {}
             gopen = {}
@@ -3023,6 +3045,7 @@ def heat_loop():
                         _emx_last(wc) if wc else "",
                     ])
                     r.append(_cross3(list(dop) + [op_ if op_ else dcl[-1]], list(dcl) + [r[1]]) if (dcl and len(dcl) == len(dop)) else "")
+                    r.append(_emx3(list(dcl) + [r[1]]) if dcl else "")
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
