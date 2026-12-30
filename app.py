@@ -912,16 +912,17 @@ function emDraw(){
  const bar=document.getElementById('stBar'),fl=document.getElementById('stFt'),tw=document.getElementById('stTf');if(!bar)return;
  document.getElementById('stDyw').style.display='none';document.getElementById('stDet').innerHTML='';
  const wk=window.emTf===1,IE=wk?30:24,IT=wk?31:28,IA=wk?32:29;
- document.getElementById('stTitle').innerHTML='EMA 200 <span class="status">F&amp;O stocks \u00b7 '+(wk?'1 Week':'1 Day')+'</span>';
- let th='';[['1 Day',0],['1 Week',1]].forEach(function(p){th+='<button class="stchip'+(p[1]===window.emTf?' on':'')+'" onclick="window.emTf='+p[1]+';emDraw()">'+p[0]+'</button>';});tw.innerHTML=th;tw.style.display='flex';
+ document.getElementById('stTitle').innerHTML='EMA 200 <span class="status">F&amp;O stocks \u00b7 '+(['1 Day','1 Week','1 Month','52 Week'][window.emTf||0])+'</span>';
+ let th='';[['1 Day',0],['1 Week',1],['1 Month',2],['52 Week',3]].forEach(function(p){th+='<button class="stchip'+(p[1]===window.emTf?' on':'')+'" onclick="window.emTf='+p[1]+';emDraw()">'+p[0]+'</button>';});tw.innerHTML=th;tw.style.display='';tw.classList.add('eq4');
  const hd=window.heatD||{};
  const all=(window.heatAll||[]).filter(function(r){return r[IE]!=null&&r[1]!=null&&r[IT]&&r[IA]!=null&&r[IA]<3;}).map(function(r){return {r:r,d:(r[1]/r[IE]-1)*100};});
  const up=all.filter(function(x){return x.r[IT]==='B';}),dn=all.filter(function(x){return x.r[IT]==='S';}),tot=Math.max(1,up.length+dn.length);
  const loading=wk?(hd.w200n!=null&&hd.w200n<hd.dtot):(hd.dn!=null&&hd.dn<hd.dtot);
  const lmsg=wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
  bar.innerHTML=(window.heatAll||[]).length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up.length/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Cross up '+up.length+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Cross down '+dn.length+'</div></div>':'<div class="status">'+(loading?lmsg:'Collecting stock prices\u2026')+'</div>';
- let h='';[['Cross up',0],['Cross down',1],['All 3: 9/21/50',2],['Long: 50/200',3]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
- fl.innerHTML=h;fl.style.flexWrap='wrap';fl.style.whiteSpace='normal';
+ let h='';[['Cross Up',0],['Cross Dn',1],['9/21/50',2],['50/200',3]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
+ fl.innerHTML=h;fl.style.flexWrap='wrap';fl.style.whiteSpace='normal';fl.classList.add('eq4');
+ if(window.emTf>=2){bar.innerHTML='';document.getElementById('stRows').innerHTML='<div class="status" style="padding:10px">Not enough history: EMA 200 needs 200 '+(window.emTf===2?'monthly':'yearly')+' candles ('+(window.emTf===2?'about 16 years':'200 years')+'). Only about 2.5 years of data is loaded, so this timeframe cannot be calculated.</div>';document.getElementById('stNote').textContent='';return;}
  const A3=window.emSide===2,G5=window.emSide===3,GI=wk?63:59;
  const L=G5?(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[GI+3]!=null&&(r[GI]==='U'||r[GI]==='D');}).map(function(r){return {r:r,d:(r[1]/r[GI+3]-1)*100};}).sort(function(a,b){return (a.r[GI]==='U'?0:1)-(b.r[GI]==='U'?0:1)||a.r[GI+1]-b.r[GI+1];}):A3?(wk?[]:(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[61]!=null&&((r[57]==='B'&&r[58]==='U')||(r[57]==='S'&&r[58]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[61]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
  let rh='';
