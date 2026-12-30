@@ -935,8 +935,9 @@ function btBox(sym,side,mt){const d=window.btData,e=((d.ps||{})[sym]||{})[side];
  const r=e[1]/e[0],k=e[0]<10?['#f1f1f1','#6f6878','\u2139\ufe0f']:(r>0.55?['#e8f6ee','#087b42','\u2705']:(r<0.45?['#fde8e8','#c52b2b','\u274c']:['#fff3cd','#8a6200','\u26a0\ufe0f']));
  return '<div style="margin-top:'+mt+'px;background:'+k[0]+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+k[1]+'">'+k[2]+' After past '+nm+' crosses in this stock, price '+mv+' '+e[1]+' of '+e[0]+' times within 3 days</div>';}
 const BTNOTE='<div style="font-size:11px;color:#6f6878;margin-top:4px">Few signals per stock, do not rely on this alone</div>';
+function btEmx(side){const d=window.btData;if(!d||!d.rows)return '';let r=null,b=null;d.rows.forEach(function(x){if(x[0]===side&&x[1]==='emx'&&x[2]===3)r=x;});d.base.forEach(function(x){if(x[0]===3)b=x;});if(!r)return '';const up=side==='B'?(b?b[1]:50):(b?100-b[1]:50),ok=r[3]>=10&&r[4]>up+2,bad=r[3]>=10&&r[4]<up-2,bg=r[3]<10?'#eeeaf2':(ok?'#dff2e6':(bad?'#fbe0e0':'#fff4d6')),tx=r[3]<10?'#4a4a5a':(ok?'#087b42':(bad?'#c52b2b':'#8a6200'));return '<div style="margin-top:6px;background:'+bg+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+tx+'">All stocks: when candle cross and EMA 9/21 cross came the same day, price moved the same way within 3 days '+Math.round(r[4])+'% of the time ('+r[3]+' signals; a normal day: '+Math.round(up)+'%)</div>';}
 function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.stBase,side=s[B+2]||'B';
- return btBox(s[0],side,10)+BTNOTE;}
+ return btBox(s[0],side,10)+btEmx(side)+BTNOTE;}
 function btBoth(s){const d=window.btData;if(!d||!d.ps){btLoad();return '<div style="margin-top:10px;font-size:12px;color:#6f6878">Loading past cross results\u2026</div>';}
  return btBox(s[0],'B',10)+btBox(s[0],'S',6)+BTNOTE;}
 function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.innerHTML='';return;
@@ -949,7 +950,7 @@ function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.inne
  const cell=function(s,k,h){const r=g(s,k,h),b=base(h);if(!r)return '<td style="text-align:center;color:#aaa">\u2014</td>';const up=s==='B'?b[1]:100-b[1],ok=r[4]>up+2,c=ok?'#087b42':(r[4]<up-2?'#c52b2b':'#8a6200');return '<td style="text-align:center"><b style="color:'+c+'">'+Math.round(r[4])+'%</b><div style="font-size:10px;color:#6f6878">'+r[3]+' sig</div></td>';};
  let h='<div style="margin-top:12px;border-top:1px solid #eee;padding-top:8px"><div style="font-weight:700;font-size:13px;color:#4a1d8c">Backtest: past EMA 9/21 candle cross <span class="status">(1 Day, '+d.n+' stocks)</span></div>';
  h+='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px"><tr style="color:#6f6878"><td></td><td style="text-align:center">1 day</td><td style="text-align:center">3 days</td><td style="text-align:center">5 days</td></tr>';
- [['B','all','Bullish'],['B','rsi','Bullish + RSI 51+'],['S','all','Bearish'],['S','rsi','Bearish + RSI 49-']].forEach(function(x){h+='<tr style="border-top:1px solid #f0eaf8"><td style="padding:4px 0;color:'+(x[0]==='B'?'#087b42':'#c52b2b')+'">'+x[2]+'</td>'+cell(x[0],x[1],1)+cell(x[0],x[1],3)+cell(x[0],x[1],5)+'</tr>';});
+ [['B','emx','Bullish + EMA cross'],['B','all','Bullish'],['B','rsi','Bullish + RSI 51+'],['S','emx','Bearish + EMA cross'],['S','all','Bearish'],['S','rsi','Bearish + RSI 49-']].forEach(function(x){h+='<tr style="border-top:1px solid #f0eaf8"><td style="padding:4px 0;color:'+(x[0]==='B'?'#087b42':'#c52b2b')+'">'+x[2]+'</td>'+cell(x[0],x[1],1)+cell(x[0],x[1],3)+cell(x[0],x[1],5)+'</tr>';});
  h+='<tr style="border-top:1px solid #f0eaf8;color:#6f6878"><td style="padding:4px 0">Any day goes up</td>';[1,3,5].forEach(function(n){const b=base(n);h+='<td style="text-align:center">'+(b?Math.round(b[1])+'%':'\u2014')+'</td>';});h+='</tr></table>';
  h+='<div style="font-size:11px;color:#6f6878;margin-top:4px">Win % = price moved in the signal direction after N days. Green = clearly better than a normal day, red = worse. Past results are not a promise.</div></div>';
  el.innerHTML=h;}
@@ -2395,7 +2396,7 @@ def backtest_stats():
     daily = heat_live.get("daily") or {}
     dopen = heat_live.get("dopen") or {}
     HZ = (1, 3, 5)
-    keys = ("all", "rsi", "trend")
+    keys = ("all", "rsi", "trend", "emx")
     agg = {side: {k: {h: [] for h in HZ} for k in keys} for side in ("B", "S")}
     base = {h: [] for h in HZ}
     ps = {}
@@ -2423,11 +2424,24 @@ def backtest_stats():
                 continue
             rsi = _rsi_macd(cl[:i + 1])[0]
             sgn = 1.0 if side == "B" else -1.0
+            emx_ok = False
+            try:
+                a0, b0 = e13[i - 1], e21[i - 1]
+                gp = abs(cl[i]) * 0.0005
+                if a0 is not None and b0 is not None:
+                    if side == "B" and a0 <= b0 + 1e-9 and a - b > gp and (b0 - a0) >= (a - b) * 0.999:
+                        emx_ok = True
+                    if side == "S" and a0 >= b0 - 1e-9 and b - a > gp and (a0 - b0) >= (b - a) * 0.999:
+                        emx_ok = True
+            except Exception:
+                emx_ok = False
             for h in HZ:
                 if i + h >= n:
                     continue
                 ret = (cl[i + h] / cl[i] - 1.0) * sgn * 100.0
                 agg[side]["all"][h].append(ret)
+                if emx_ok:
+                    agg[side]["emx"][h].append(ret)
                 if h == 3:
                     e_ = ps.setdefault(sym, {}).setdefault(side, [0, 0])
                     e_[0] += 1
@@ -2451,7 +2465,7 @@ def backtest_json():
     r = backtest_stats()
     out = {"n": r["n"], "hz": list(r["hz"]), "rows": [], "base": [], "ps": r["ps"]}
     for side in ("B", "S"):
-        for k in ("all", "rsi", "trend"):
+        for k in ("all", "rsi", "trend", "emx"):
             for hz in r["hz"]:
                 v = r["agg"][side][k][hz]
                 if v:
@@ -2469,14 +2483,14 @@ def backtest_html():
     r = backtest_stats()
     if not r["n"]:
         return "<p style='font:16px sans-serif;padding:16px'>Daily data not loaded yet. Try again in 5 minutes.</p>"
-    names = {"all": "All signals", "rsi": "RSI agrees (Bull 51+, Bear 49-)", "trend": "With EMA 200 trend"}
+    names = {"all": "All signals", "emx": "Candle cross + EMA9/21 cross same day", "rsi": "RSI agrees (Bull 51+, Bear 49-)", "trend": "With EMA 200 trend"}
     h = ["<meta name=viewport content='width=device-width,initial-scale=1'><body style='font:14px sans-serif;padding:12px;max-width:560px;margin:auto'>"]
     h.append("<h2 style='margin:4px 0'>Backtest: EMA 9/21 candle cross</h2><div style='color:#666;font-size:12px'>%d stocks, about %d daily candles each. Win = price moved in the signal direction. Not advice; past results do not repeat." % (r["n"], 330))
     h.append("</div>")
     for side, title, col in (("B", "Bullish cross (buy)", "#087b42"), ("S", "Bearish cross (sell)", "#c52b2b")):
         h.append("<h3 style='color:%s;margin:14px 0 4px'>%s</h3><table style='width:100%%;border-collapse:collapse;font-size:13px'>" % (col, title))
         h.append("<tr style='color:#666'><td>Filter</td><td>Days</td><td>Signals</td><td>Win %</td><td>Avg %</td></tr>")
-        for k in ("all", "rsi", "trend"):
+        for k in ("all", "emx", "rsi", "trend"):
             for hz in r["hz"]:
                 v = r["agg"][side][k][hz]
                 if v:
