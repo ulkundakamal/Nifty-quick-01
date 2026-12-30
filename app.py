@@ -2625,10 +2625,12 @@ def _emx_last(cls):
         a0, b0, a1, b1 = e1[-2], e2[-2], e1[-1], e2[-1]
         if None in (a0, b0, a1, b1):
             return ""
-        gap = abs(cls[-1]) * 0.001  # clear cross: EMA13 must be at least 0.1% of price beyond EMA23
-        if a0 <= b0 + 1e-9 and a1 - b1 > gap:
+        gap = abs(cls[-1]) * 0.0005  # lines must really be apart after the cross
+        # like the picture: the crossing point sits right at today's candle, so the gap just before
+        # must be at least as big as the gap now (cross happens late in the segment, near today's candle)
+        if a0 <= b0 + 1e-9 and a1 - b1 > gap and (b0 - a0) >= (a1 - b1) * 0.999:
             return "U"
-        if a0 >= b0 - 1e-9 and b1 - a1 > gap:
+        if a0 >= b0 - 1e-9 and b1 - a1 > gap and (a0 - b0) >= (b1 - a1) * 0.999:
             return "D"
     except Exception:
         pass
