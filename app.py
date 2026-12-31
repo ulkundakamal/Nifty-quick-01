@@ -934,17 +934,23 @@ function emDraw(){
  document.getElementById('stNote').textContent=(G5?'Long: EMA 50 crossed EMA 200 (golden cross = up, death cross = down) within the last 3 '+(wk?'weekly':'daily')+' candles. Slow and rare, meant for the long-term direction. ':'')+(A3?'All 3: today\'s daily candle opens beyond EMA 9, 21 and 50 and closes beyond all three, and EMA9 also crosses both EMA21 and EMA50 the same day. Very rare, so the list is usually empty. ':'')+(G5?'':(wk?'Weekly':'Daily')+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out (weekly needs about 4 years).');
  document.getElementById('stDet').innerHTML=emDet(window.emSel?(window.heatAll||[]).find(function(r){return r[0]===window.emSel;}):null,{A3:A3,G5:G5,GI:GI,IT:IT,wk:wk});document.getElementById('stBt').innerHTML='';
 }
+function btSimple(sn,sw,an,ap,norm,side,H,unit,label){
+ const sr=(sn>0)?sw/sn:null,sG=sn>=10?(sr>0.55?2:(sr<0.45?0:1)):-1;
+ let aG=-1,up=null;
+ if(an>0&&ap!=null&&norm!=null){up=side==='B'?norm:100-norm;aG=an>=10?(ap>up+2?2:(ap<up-2?0:1)):-1;}
+ let v,ic,bg,tx;
+ if(sG<0&&aG<0){v='Too few signals';ic='\u26aa';bg='#eeeaf2';tx='#4a4a5a';}
+ else if(aG===0||sG===0){v='Weak';ic='\ud83d\udd34';bg='#fbe0e0';tx='#c52b2b';}
+ else if((sG===2&&aG!==1)||(aG===2&&sG!==1)){v='Good';ic='\ud83d\udfe2';bg='#dff2e6';tx='#087b42';}
+ else{v='Mixed';ic='\ud83d\udfe1';bg='#fff4d6';tx='#8a6200';}
+ return '<div style="margin-top:10px;background:'+bg+';border-radius:10px;padding:9px 11px;color:'+tx+'"><div style="font-weight:700;font-size:15px">'+ic+' Past signals: '+v+'</div>'+
+  '<div style="font-size:13px;margin-top:3px">This stock: '+(sn>0?sw+' of '+sn+' right':'no past signal')+'</div>'+
+  '<div style="font-size:13px">All stocks: '+(an>0&&ap!=null?Math.round(ap)+'% right (normal '+(up!=null?Math.round(up):'-')+'%)':'no data')+'</div></div>'+
+  '<div style="font-size:11px;color:#6f6878;margin-top:4px">Right = price moved the signal way within '+H+' '+unit+'. Past results are not a promise.</div>';}
 function btGenBox(d,kind,sym,side,label,unit,mt){
  if(!d||d.err)return '<div style="margin-top:'+mt+'px;font-size:12px;color:#6f6878">Past results not available'+(d&&d.err?' ('+hEsc(d.err)+')':'')+'</div>';
- const nm=side==='B'?'bullish':'bearish',mv=side==='B'?'rose':'fell',H=d.h,e=(((d.ps||{})[sym]||{})[kind]||{})[side];
- let h='';
- if(!e||e[0]<1)h+='<div style="margin-top:'+mt+'px;background:#f1f1f1;border-radius:10px;padding:9px 11px;font-size:12px;color:#6f6878">No past '+nm+' '+label+' cross found for this stock</div>';
- else{const r=e[1]/e[0],k=e[0]<10?['#f1f1f1','#6f6878','\u2139\ufe0f']:(r>0.55?['#e8f6ee','#087b42','\u2705']:(r<0.45?['#fde8e8','#c52b2b','\u274c']:['#fff3cd','#8a6200','\u26a0\ufe0f']));
-  h+='<div style="margin-top:'+mt+'px;background:'+k[0]+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+k[1]+'">'+k[2]+' After past '+nm+' '+label+' crosses in this stock, price '+mv+' '+e[1]+' of '+e[0]+' times within '+H+' '+unit+'</div>';}
- const a=((d.agg||{})[kind]||{})[side];
- if(a&&a[0]>0&&a[1]!=null&&d.base!=null){const up=side==='B'?d.base:100-d.base,ok=a[0]>=10&&a[1]>up+2,bad=a[0]>=10&&a[1]<up-2,bg=a[0]<10?'#eeeaf2':(ok?'#dff2e6':(bad?'#fbe0e0':'#fff4d6')),tx=a[0]<10?'#4a4a5a':(ok?'#087b42':(bad?'#c52b2b':'#8a6200'));
-  h+='<div style="margin-top:6px;background:'+bg+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+tx+'">All stocks: after a '+label+' cross, price moved the same way within '+H+' '+unit+' '+Math.round(a[1])+'% of the time ('+a[0]+' signals; a normal '+(unit==='days'?'day':'candle')+': '+Math.round(up)+'%)</div>';}
- return h+BTNOTE;}
+ const e=(((d.ps||{})[sym]||{})[kind]||{})[side]||[0,0],a=((d.agg||{})[kind]||{})[side]||[0,null];
+ return btSimple(e[0],e[1],a[0],a[1],d.base,side,d.h,unit,label);}
 async function mbtLoad(){const k=(window.mTf||0)+'|'+(window.mRule||0);window.mbt=window.mbt||{};const c=window.mbt[k];if(c&&Date.now()-c.t<150000)return;if(window.mbtBusy)return;window.mbtBusy=true;try{const r=await fetch('/minbt?tf='+[1,5,15,30][window.mTf||0]+'&rule='+(window.mRule||0),{cache:'no-store'});if(r.ok)window.mbt[k]={t:Date.now(),d:await r.json()};}catch(e){}window.mbtBusy=false;if(window.stSel&&window.stMode==='min')stDraw();}
 function mbtStock(s){const k=(window.mTf||0)+'|'+(window.mRule||0),c=(window.mbt||{})[k];if(!c||Date.now()-c.t>150000){mbtLoad();if(!c)return '<div style="margin-top:10px;font-size:12px;color:#6f6878">Loading past results\u2026</div>';}
  const B=window.stBase,side=s[B+2]||(efx(s)==='D'?'S':'B');return btGenBox(c.d,window.mRule===0?'c2':'c3',s[0],side,['1','5','15','30'][window.mTf||0]+'-min '+(window.mRule===0?'9/21':'9/21/50')+' candle','candles',10);}
@@ -967,7 +973,8 @@ function btBox(sym,side,mt){const d=window.btData,e=((d.ps||{})[sym]||{})[side];
 const BTNOTE='<div style="font-size:11px;color:#6f6878;margin-top:4px">Few signals per stock, do not rely on this alone</div>';
 function btEmx(side){const d=window.btData;if(!d||!d.rows)return '';let r=null,b=null;d.rows.forEach(function(x){if(x[0]===side&&x[1]==='emx'&&x[2]===3)r=x;});d.base.forEach(function(x){if(x[0]===3)b=x;});if(!r)return '';const up=side==='B'?(b?b[1]:50):(b?100-b[1]:50),ok=r[3]>=10&&r[4]>up+2,bad=r[3]>=10&&r[4]<up-2,bg=r[3]<10?'#eeeaf2':(ok?'#dff2e6':(bad?'#fbe0e0':'#fff4d6')),tx=r[3]<10?'#4a4a5a':(ok?'#087b42':(bad?'#c52b2b':'#8a6200'));return '<div style="margin-top:6px;background:'+bg+';border-radius:10px;padding:9px 11px;font-size:13px;color:'+tx+'">All stocks: when candle cross and EMA 9/21 cross came the same day, price moved the same way within 3 days '+Math.round(r[4])+'% of the time ('+r[3]+' signals; a normal day: '+Math.round(up)+'%)</div>';}
 function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.stBase,side=s[B+2]||(efx(s)==='D'?'S':'B');
- return btBox(s[0],side,10)+btEmx(side)+BTNOTE;}
+ const e=((d.ps||{})[s[0]]||{})[side]||[0,0];let r=null,b=null;(d.rows||[]).forEach(function(x){if(x[0]===side&&x[1]==='emx'&&x[2]===3)r=x;});(d.base||[]).forEach(function(x){if(x[0]===3)b=x;});
+ return btSimple(e[0],e[1],r?r[3]:0,r?r[4]:null,b?b[1]:null,side,3,'days','EMA 9/21 candle');}
 function btBoth(s){const d=window.btData;if(!d||!d.ps){btLoad();return '<div style="margin-top:10px;font-size:12px;color:#6f6878">Loading past cross results\u2026</div>';}
  return btBox(s[0],'B',10)+btBox(s[0],'S',6)+BTNOTE;}
 function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.innerHTML='';return;
