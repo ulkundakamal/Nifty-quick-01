@@ -902,8 +902,8 @@ function todayH(s){const p=s[1];if(p==null)return '';const G='#087b42',R='#c52b2
  if(s[52]!=null){L.push([p>=s[52]?'Price is above today\u2019s pivot':'Price is below today\u2019s pivot',p>=s[52]?G:R]);}
  let h='<div style="background:#fff;border:1px solid #e3dcee;border-radius:8px;padding:8px 10px;margin-top:10px"><div style="font-size:12px;font-weight:700;color:#4a1d8c">Today at a glance</div>';
  L.forEach(function(x){h+='<div style="font-size:12px;margin-top:3px;color:'+x[1]+'">\u2022 '+x[0]+'</div>';});
- const T=[['1 Day',10],['1 Min',77],['5 Min',85],['15 Min',93],['30 Min',101]];let c='';
- T.forEach(function(t){const ty=s[t[1]],ag=s[t[1]+1];if(ty!=='B'&&ty!=='S')return;const col=ty==='B'?G:R;c+='<div style="font-size:12px;margin-top:3px"><b>'+t[0]+'</b>: <span style="color:'+col+';font-weight:700">'+(ty==='B'?'EMA 9 above 21 (up)':'EMA 9 below 21 (down)')+'</span> <span style="color:'+M+'">\u00b7 '+(ag==null?'':(ag===0?'cross now':'cross '+ag+' candle'+(ag>1?'s':'')+' ago'))+'</span></div>';});
+ const T=[['1 Day',8],['1 Min',75],['5 Min',83],['15 Min',91],['30 Min',99]];let c='';
+ T.forEach(function(t){const a=s[t[1]],b2=s[t[1]+1];if(a==null||b2==null)return;const up=a>b2,col=up?G:R,ty=s[t[1]+2],ag=s[t[1]+3];c+='<div style="font-size:12px;margin-top:3px"><b>'+t[0]+'</b>: <span style="color:'+col+';font-weight:700">'+(up?'EMA 9 above 21 (up)':'EMA 9 below 21 (down)')+'</span>'+((ty==='B'||ty==='S')&&ag!=null?' <span style="color:'+M+'">\u00b7 candle cross '+(ag===0?'now':ag+' candle'+(ag>1?'s':'')+' ago')+'</span>':'')+'</div>';});
  if(c)h+='<div style="font-size:11px;color:'+M+';margin-top:6px">EMA 9/21 now, by time frame</div>'+c;
  return h+'</div>';}
 function bsH(s){const b=s[45],l=s[46];if(b==null||l==null)return '';const t=b+l;
