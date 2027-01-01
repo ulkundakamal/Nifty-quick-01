@@ -2726,12 +2726,10 @@ def _emx_last(cls):
         a0, b0, a1, b1 = e1[-2], e2[-2], e1[-1], e2[-1]
         if None in (a0, b0, a1, b1):
             return ""
-        gap = abs(cls[-1]) * 0.0005  # lines must really be apart after the cross
-        # like the picture: the crossing point sits right at today's candle, so the gap just before
-        # must be at least as big as the gap now (cross happens late in the segment, near today's candle)
-        if a0 <= b0 + 1e-9 and a1 - b1 > gap and (b0 - a0) >= (a1 - b1) * 0.999:
+        gap = abs(cls[-1]) * 0.0001  # cross counts as soon as it starts (tiny gap only filters pure noise)
+        if a0 <= b0 + 1e-9 and a1 - b1 > gap:
             return "U"
-        if a0 >= b0 - 1e-9 and b1 - a1 > gap and (a0 - b0) >= (b1 - a1) * 0.999:
+        if a0 >= b0 - 1e-9 and b1 - a1 > gap:
             return "D"
     except Exception:
         pass
@@ -3374,7 +3372,7 @@ def heat_loop():
                         pv_d = None
                     r.append(pv_d)
                     r.extend([
-                        _emx_last(list(dcl) + [r[1]]) if dcl else "",
+                        _emx_look(list(dcl) + [r[1]], 3) if dcl else "",
                         _emx_last(h2[1]) if h2 else "",
                         _emx_last(t3c) if t3c else "",
                         _emx_last(wc) if wc else "",
