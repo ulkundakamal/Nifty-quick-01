@@ -107,7 +107,11 @@ main{max-width:900px;margin:auto;padding:14px}
 #stocksMain{display:none;padding:10px}
 .stchip{flex:0 0 auto;border:1px solid #cdbfe0;background:#fff;color:#3b1b6b;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700}
 .stchip.on{border-color:#7a3bd1;background:#e9ddf7}
+.eq3{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible!important;white-space:nowrap}
+.eq3 .stchip{padding:7px 2px;text-align:center;font-size:12.5px;min-width:0;overflow:hidden;text-overflow:clip}
 .eq4{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible!important;white-space:nowrap}
+.eq5{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:visible!important;white-space:nowrap}
+.eq5 .stchip{padding:7px 0;text-align:center;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:clip}
 .eq4 .stchip{padding:7px 2px;text-align:center;font-size:12.5px;min-width:0;overflow:hidden;text-overflow:clip}
 body.intra #pTod,body.intra #pChg,body.intra #pStr,body.intra #pPvb,body.intra #pHeat{display:none!important}
 #pQuick{display:none}
@@ -921,27 +925,26 @@ function emDraw(){restoreDet();
  const hh=document.getElementById('stHdr');if(hh)hh.style.display='none';
  const bar=document.getElementById('stBar'),fl=document.getElementById('stFt'),tw=document.getElementById('stTf');if(!bar)return;
  document.getElementById('stDyw').style.display='none';
- const mn=window.emTf<=1,wk=window.emTf===3,MB=124+7*(window.emTf||0),SB=75+16*(window.emTf||0),E50I=119+(window.emTf===1?2:0),IE=mn?MB:(wk?30:24),IT=mn?MB+1:(wk?31:28),IA=mn?MB+2:(wk?32:29);
- document.getElementById('stTitle').innerHTML='EMA 200 <span class="status">F&amp;O stocks \u00b7 '+(['1 Min','15 Min','1 Day','1 Week'][window.emTf||0])+'</span>';
- let th='';[['1 Min',0],['15 Min',1],['1 Day',2],['1 Week',3]].forEach(function(p){th+='<button class="stchip'+(p[1]===window.emTf?' on':'')+'" onclick="window.emTf='+p[1]+';emDraw()">'+p[0]+'</button>';});tw.innerHTML=th;tw.style.display='';tw.classList.add('eq4');
+ const hr=window.emTf===4,mn=window.emTf<=1||hr,wk=window.emTf===3,MB=hr?138:124+7*(window.emTf||0),SB=75+16*(window.emTf||0),E50I=119+(window.emTf===1?2:0),IE=mn?MB:(wk?30:24),IT=mn?MB+1:(wk?31:28),IA=mn?MB+2:(wk?32:29);
+ document.getElementById('stTitle').innerHTML='EMA 200 <span class="status">F&amp;O stocks \u00b7 '+(['1 Min','15 Min','1 Day','1 Week','1 Hour'][window.emTf||0])+'</span>';
+ let th='';[['1 Hour',4],['1 Day',2],['1 Week',3]].forEach(function(p){th+='<button class="stchip'+(p[1]===window.emTf?' on':'')+'" onclick="window.emTf='+p[1]+';emDraw()">'+p[0]+'</button>';});tw.innerHTML=th;tw.style.display='';tw.classList.remove('eq4');tw.classList.remove('eq5');tw.classList.add('eq3');
  const hd=window.heatD||{};
  const all=(window.heatAll||[]).filter(function(r){return r[IE]!=null&&r[1]!=null&&r[IT]&&r[IA]!=null&&r[IA]<3;}).map(function(r){return {r:r,d:(r[1]/r[IE]-1)*100};});
  const up=all.filter(function(x){return x.r[IT]==='B';}),dn=all.filter(function(x){return x.r[IT]==='S';}),tot=Math.max(1,up.length+dn.length);
- const loading=mn?(!hd.m1n):(wk?(hd.w200n!=null&&hd.w200n<hd.dtot):(hd.dn!=null&&hd.dn<hd.dtot));
- const lmsg=mn?'Loading minute candles\u2026':wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
+ const loading=hr?(!(hd.h2n>=hd.dtot)):mn?(!hd.m1n):(wk?(hd.w200n!=null&&hd.w200n<hd.dtot):(hd.dn!=null&&hd.dn<hd.dtot));
+ const lmsg=hr?'Loading hourly candles '+(hd.h2n||0)+'/'+hd.dtot+'\u2026':mn?'Loading minute candles\u2026':wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
  bar.innerHTML=(window.heatAll||[]).length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up.length/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Cross up '+up.length+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Cross down '+dn.length+'</div></div>':'<div class="status">'+(loading?lmsg:'Collecting stock prices\u2026')+'</div>';
- let h='';[['Cross Up',0],['Cross Dn',1],['9/21/50',2],['50/200',3]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.emSide?' on':'')+'" onclick="window.emSide='+p[1]+';emDraw()">'+p[0]+'</button>';});
- fl.innerHTML=h;fl.style.flexWrap='wrap';fl.style.whiteSpace='normal';fl.classList.add('eq4');
- if(mn&&!loading&&!(window.heatAll||[]).some(function(r){return r[MB]!=null;})){bar.innerHTML='';document.getElementById('stRows').innerHTML='<div class="status" style="padding:10px">Not enough history yet: EMA 200 on '+(window.emTf===0?'1-minute':'15-minute')+' candles needs about '+(window.emTf===0?'1 trading day':'8 trading days')+' of 1-minute data. It builds up after every restart, please check again later.</div>';document.getElementById('stNote').textContent='';document.getElementById('stDet').innerHTML='';return;}
+ window.emSide=3;fl.innerHTML='';fl.style.display='none';
+ if(mn&&!loading&&!(window.heatAll||[]).some(function(r){return r[MB]!=null;})){bar.innerHTML='';document.getElementById('stRows').innerHTML='<div class="status" style="padding:10px">Not enough history yet: EMA 200 on '+(['1-minute','15-minute','','','1-hour'][window.emTf])+' candles needs '+(hr?'about 200 hourly candles (about 30 trading days), loaded after every restart':(window.emTf===0?'about 1 trading day':'about 8 trading days')+' of 1-minute data. It builds up after every restart')+', please check again later.</div>';document.getElementById('stNote').textContent='';document.getElementById('stDet').innerHTML='';return;}
  const A3=window.emSide===2,G5=window.emSide===3,GI=mn?MB+3:(wk?63:59);
- const L=G5?(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[GI+3]!=null&&(r[GI]==='U'||r[GI]==='D');}).map(function(r){return {r:r,d:(r[1]/r[GI+3]-1)*100};}).sort(function(a,b){return (a.r[GI]==='U'?0:1)-(b.r[GI]==='U'?0:1)||a.r[GI+1]-b.r[GI+1];}):A3?(wk?[]:mn?(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[E50I]!=null&&r[SB+3]!=null&&r[SB+3]<5&&((r[SB+2]==='B'&&r[SB+4]==='U')||(r[SB+2]==='S'&&r[SB+4]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[E50I]-1)*100};}).sort(function(a,b){return a.r[SB+3]-b.r[SB+3]||Math.abs(a.d)-Math.abs(b.d);}):(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[61]!=null&&((r[57]==='B'&&r[58]==='U')||(r[57]==='S'&&r[58]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[61]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
+ const L=G5?(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[GI+3]!=null&&(r[GI]==='U'||r[GI]==='D');}).map(function(r){return {r:r,d:(r[1]/r[GI+3]-1)*100};}).sort(function(a,b){return (a.r[GI]==='U'?0:1)-(b.r[GI]==='U'?0:1)||a.r[GI+1]-b.r[GI+1];}):A3?((wk||hr)?[]:mn?(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[E50I]!=null&&r[SB+3]!=null&&r[SB+3]<5&&((r[SB+2]==='B'&&r[SB+4]==='U')||(r[SB+2]==='S'&&r[SB+4]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[E50I]-1)*100};}).sort(function(a,b){return a.r[SB+3]-b.r[SB+3]||Math.abs(a.d)-Math.abs(b.d);}):(window.heatAll||[]).filter(function(r){return r[1]!=null&&r[61]!=null&&((r[57]==='B'&&r[58]==='U')||(r[57]==='S'&&r[58]==='D'));}).map(function(r){return {r:r,d:(r[1]/r[61]-1)*100};}).sort(function(a,b){return (a.r[57]==='B'?0:1)-(b.r[57]==='B'?0:1)||Math.abs(a.d)-Math.abs(b.d);})):(window.emSide===0?up:dn).slice().sort(function(a,b){return a.r[IA]-b.r[IA]||Math.abs(a.d)-Math.abs(b.d);});
  let rh='';
- if(!L.length)rh='<div class="status" style="padding:10px">'+(G5?(loading?lmsg:'No stock crossed EMA 50 and 200 in the last 3 candles. This is rare, so an empty list is normal'):A3?(wk?'This filter works on 1 Day only':(loading?lmsg:'No stock has all signals today. This is very rare, so an empty list is normal')):(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles'))+'</div>';
+ if(!L.length)rh='<div class="status" style="padding:10px">'+(G5?(loading?lmsg:'No stock crossed EMA 50 and 200 in the last 3 candles. This is rare, so an empty list is normal'):A3?((wk||hr)?'This filter works on 1 Day only':(loading?lmsg:'No stock has all signals today. This is very rare, so an empty list is normal')):(loading?lmsg:'No stock has crossed EMA 200 in the last 3 candles'))+'</div>';
  else rh=G5?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">EMA 50 crossed EMA 200 in the last 3 candles ('+L.length+')</div>':A3?'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:#4a1d8c">Candle + EMA9 cross over 21 and 50 today ('+L.length+')</div>':'<div style="font-weight:700;font-size:13px;margin:10px 4px 2px;color:'+(window.emSide===0?'#087b42':'#c52b2b')+'">Candle crossed '+(window.emSide===0?'above':'below')+' EMA 200 ('+L.length+')</div>';
- L.forEach(function(x){const r=x.r,TT=G5?(r[GI]==='U'?'B':'S'):A3?(mn?r[SB+2]:r[57]):r[IT],g=G5?r[GI+1]:A3?(mn?r[SB+3]:0):r[IA],c=TT==='B'?'#087b42':'#c52b2b',bg=TT==='B'?'#dff3e6':'#fbe0e0',u=mn?'m':(wk?'w':'d');rh+='<div onclick="emPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="cursor:pointer;display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px;background:'+(window.emSel===r[0]?'#f6f0fd':'transparent')+'"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(TT==='B'?'up':'down')+' '+(g===0?(mn?'this candle':(wk?'this week':'today')):g+(u==='m'?(g===1?' candle':' candles'):u)+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,mn?SB+5:(wk?42:33))+vbH(r)+'</div><div style="text-align:right"><div style="font-size:15px;color:'+c+'">'+r[1]+'</div><div style="font-size:11px;color:'+c+'">EMA '+(A3?'50 '+(mn?r[E50I]:r[61]):G5?'200 '+r[GI+3]:'200 '+r[IE])+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div>'+pdH(r)+(G5?'<div style="font-size:11px;color:#6f6878">EMA50 '+r[GI+2]+' \u00b7 EMA200 '+r[GI+3]+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA50 crossed '+(TT==='B'?'above':'below')+' EMA200</div>':A3?'<div style="font-size:11px;color:#6f6878">EMA9 '+(mn?r[SB]:r[8])+' \u00b7 EMA21 '+(mn?r[SB+1]:r[9])+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA9 crossed '+(TT==='B'?'above':'below')+' 21 and 50</div>':'')+'</div></div>';});
+ L.forEach(function(x){const r=x.r,TT=G5?(r[GI]==='U'?'B':'S'):A3?(mn?r[SB+2]:r[57]):r[IT],g=G5?r[GI+1]:A3?(mn?r[SB+3]:0):r[IA],c=TT==='B'?'#087b42':'#c52b2b',bg=TT==='B'?'#dff3e6':'#fbe0e0',u=mn?'m':(wk?'w':'d');rh+='<div onclick="emPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="cursor:pointer;display:grid;grid-template-columns:1.1fr 1.1fr 0.9fr;gap:4px;align-items:center;border-top:0.5px solid #eee;padding:8px 2px;background:'+(window.emSel===r[0]?'#f6f0fd':'transparent')+'"><div><b style="font-size:15px">'+hEsc(r[0])+'</b><br><span style="font-size:11px;background:'+bg+';color:'+c+';border-radius:8px;padding:1px 7px">Cross '+(TT==='B'?'up':'down')+' '+(g===0?(mn?'this candle':(wk?'this week':'today')):g+(u==='m'?(g===1?' candle':' candles'):u)+' ago \u00b7 holding')+'</span></div><div style="text-align:center;line-height:1.5">'+rmH(r,hr?MB+9:mn?SB+5:(wk?42:33))+vbH(r)+'</div><div style="text-align:right"><div style="font-size:15px;color:'+c+'">'+r[1]+'</div><div style="font-size:11px;color:'+c+'">EMA '+(A3?'50 '+(mn?r[E50I]:r[61]):G5?'200 '+r[GI+3]:'200 '+r[IE])+'</div><div style="font-size:12px;color:'+c+'">'+(x.d>=0?'+':'')+x.d.toFixed(1)+'%</div>'+pdH(r)+(G5?'<div style="font-size:11px;color:#6f6878">EMA50 '+r[GI+2]+' \u00b7 EMA200 '+r[GI+3]+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA50 crossed '+(TT==='B'?'above':'below')+' EMA200</div>':A3?'<div style="font-size:11px;color:#6f6878">EMA9 '+(mn?r[SB]:r[8])+' \u00b7 EMA21 '+(mn?r[SB+1]:r[9])+'</div><div style="font-size:11px;color:#8a6200">\u2605 EMA9 crossed '+(TT==='B'?'above':'below')+' 21 and 50</div>':'')+'</div></div>';});
  document.getElementById('stRows').innerHTML=rh;
- document.getElementById('stNote').textContent=(G5?'Long: EMA 50 crossed EMA 200 (golden cross = up, death cross = down) within the last 3 '+(mn?(window.emTf===0?'1-minute':'15-minute'):(wk?'weekly':'daily'))+' candles. Slow and rare, meant for the long-term direction. ':'')+(A3?'All 3: today\'s daily candle opens beyond EMA 9, 21 and 50 and closes beyond all three, and EMA9 also crosses both EMA21 and EMA50 the same day. Very rare, so the list is usually empty. ':'')+(G5?'':(mn?(window.emTf===0?'1-minute':'15-minute'):(wk?'Weekly':'Daily'))+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out'+(mn?'.':' (weekly needs about 4 years).'));
- document.getElementById('stDet').innerHTML=emDet(window.emSel?(window.heatAll||[]).find(function(r){return r[0]===window.emSel;}):null,{A3:A3,G5:G5,GI:GI,IT:IT,wk:wk,mn:mn,SB:SB,E50I:E50I,MB:MB});document.getElementById('stBt').innerHTML='';placeDet(window.emSel);
+ document.getElementById('stNote').textContent=(G5?'Long: EMA 50 crossed EMA 200 (golden cross = up, death cross = down) within the last 3 '+(mn?(['1-minute','15-minute','','','1-hour'][window.emTf]):(wk?'weekly':'daily'))+' candles. Slow and rare, meant for the long-term direction. ':'')+(A3?'All 3: today\'s daily candle opens beyond EMA 9, 21 and 50 and closes beyond all three, and EMA9 also crosses both EMA21 and EMA50 the same day. Very rare, so the list is usually empty. ':'')+(G5?'':(mn?(['1-minute','15-minute','','','1-hour'][window.emTf]):(wk?'Weekly':'Daily'))+' candle opens on one side of EMA 200 and closes on the other. Stays listed for up to 3 candles while every later candle keeps closing on the new side. Stocks with less than 200 candles of history are left out'+(mn?'.':' (weekly needs about 4 years).'));
+ document.getElementById('stDet').innerHTML=emDet(window.emSel?(window.heatAll||[]).find(function(r){return r[0]===window.emSel;}):null,{A3:A3,G5:G5,GI:GI,IT:IT,wk:wk,mn:mn,hr:hr,SB:SB,E50I:E50I,MB:MB});document.getElementById('stBt').innerHTML='';placeDet(window.emSel);
 }
 function btSimple(sn,sw,an,ap,norm,side,H,unit,label){
  const sr=(sn>0)?sw/sn:null,sG=sn>=10?(sr>0.55?2:(sr<0.45?0:1)):-1;
@@ -967,7 +970,7 @@ async function eabtLoad(){if(window.eabt&&Date.now()-window.eabt.t<1800000)retur
 function emPick(sym){window.emSel=(window.emSel===sym?null:sym);emDraw();}
 function emDet(s,o){
  if(!s)return '<div class="status" style="margin-top:6px">Tap a stock for details</div>';
- const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'',f=function(v){return v==null?'\u2014':v.toFixed(1);},wk=o.wk,e50=o.mn?s[o.E50I]:(wk?s[65]:s[61]),e200=o.mn?s[o.MB]:(wk?s[66]:s[62]),v9=o.mn?s[o.SB]:s[8],v21=o.mn?s[o.SB+1]:s[9];
+ const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'',f=function(v){return v==null?'\u2014':v.toFixed(1);},wk=o.wk,e50=o.hr?s[o.MB+5]:(o.mn?s[o.E50I]:(wk?s[65]:s[61])),e200=o.mn?s[o.MB]:(wk?s[66]:s[62]),v9=o.hr?s[o.MB+7]:(o.mn?s[o.SB]:s[8]),v21=o.hr?s[o.MB+8]:(o.mn?s[o.SB+1]:s[9]);
  let bt='';
  if(wk||o.mn)bt='<div style="margin-top:10px;font-size:12px;color:#6f6878">Past results are checked on 1 Day only</div>';
  else{const c_=window.eabt;if(!c_){eabtLoad();bt='<div style="margin-top:10px;font-size:12px;color:#6f6878">Loading past results\u2026</div>';}
@@ -1012,8 +1015,8 @@ function stDraw(){restoreDet();
  let up=0,dn=0;all.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
  bar.innerHTML=all.length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Up '+up+' \u00b7 Buy '+Math.round(up/Math.max(1,up+dn)*100)+'%</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Down '+dn+' \u00b7 Sell '+Math.round(dn/Math.max(1,up+dn)*100)+'%</div></div>':'<div class="status">'+(window.heatErr?hEsc(window.heatErr):'Collecting stock prices\u2026')+'</div>';
  const cm=window.stMode==='cross'||MIN;document.getElementById('stTitle').innerHTML=MIN?'Minute <span class="status">F&amp;O stocks \u00b7 '+['1','5','15','30'][window.stTf-5]+'-minute candle, EMA '+(window.mRule===0?'9/21':'9/21/50')+'</span>':cm?'Intraday <span class="status">F&amp;O stocks \u00b7 candle crossing EMA 9/21</span>':'Stocks <span class="status">Nifty 50</span>';
- const TFN=['1 Day','2 Hour','3 Day','1 Week','1 Month','1 Min','5 Min','15 Min','30 Min'],TFB=[8,12,20,16,67,75,83,91,99];window.stBase=cm?TFB[window.stTf]:8;const EI=[24,25,27,26,24,24,24,24,24][window.stTf];const tfw=document.getElementById('stTf');if(cm){let th='';TFN.forEach(function(n,i){if(MIN?i<5:(i===1||i>=5))return;th+='<button class="stchip'+(i===window.stTf?' on':'')+'" onclick="'+(MIN?'window.mTf='+(i-5):'window.stTf='+i)+';window.stSel=null;stDraw()">'+n+'</button>';});tfw.innerHTML=th;tfw.style.display='';tfw.classList.add('eq4');}else{tfw.style.display='none';tfw.classList.remove('eq4');}
- const B=window.stBase;const ft=document.getElementById('stFt');let h='';if(MIN){[['Cross Up',1],['Cross Dn',2]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.stCr?' on':'')+'" onclick="window.stCr='+(p[1]===window.stCr?0:p[1])+';stDraw()">'+p[0]+'</button>';});[['9/21',0],['9/21/50',1]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.mRule?' on':'')+'" onclick="window.mRule='+p[1]+';stDraw()">'+p[0]+'</button>';});}else if(cm){['Both','Bull','Bear','EMA + Can','EMA only'].forEach(function(n,i){if(i===0)return;h+='<button class="stchip'+(i===window.stCr?' on':'')+'" onclick="window.stCr='+i+';stDraw()">'+n+'</button>';});}else ST_F.forEach(function(n,i){h+='<button class="stchip'+(i===fs?' on':'')+'" onclick="stFs('+i+')">'+n+'</button>';});ft.innerHTML=h;ft.style.flexWrap=cm?'wrap':'nowrap';ft.style.whiteSpace=cm?'normal':'nowrap';if(cm)ft.classList.add('eq4');else ft.classList.remove('eq4');
+ const TFN=['1 Day','2 Hour','3 Day','1 Week','1 Month','1 Min','5 Min','15 Min','30 Min'],TFB=[8,12,20,16,67,75,83,91,99];window.stBase=cm?TFB[window.stTf]:8;const EI=[24,25,27,26,24,24,24,24,24][window.stTf];const tfw=document.getElementById('stTf');if(cm){let th='';TFN.forEach(function(n,i){if(MIN?i<5:(i===1||i>=5))return;th+='<button class="stchip'+(i===window.stTf?' on':'')+'" onclick="'+(MIN?'window.mTf='+(i-5):'window.stTf='+i)+';window.stSel=null;stDraw()">'+n+'</button>';});tfw.innerHTML=th;tfw.style.display='';tfw.classList.remove('eq5');tfw.classList.add('eq4');}else{tfw.style.display='none';tfw.classList.remove('eq4');tfw.classList.remove('eq5');}
+ const B=window.stBase;const ft=document.getElementById('stFt');ft.style.display='flex';let h='';if(MIN){[['Cross Up',1],['Cross Dn',2]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.stCr?' on':'')+'" onclick="window.stCr='+(p[1]===window.stCr?0:p[1])+';stDraw()">'+p[0]+'</button>';});[['9/21',0],['9/21/50',1]].forEach(function(p){h+='<button class="stchip'+(p[1]===window.mRule?' on':'')+'" onclick="window.mRule='+p[1]+';stDraw()">'+p[0]+'</button>';});}else if(cm){['Both','Bull','Bear','EMA + Can','EMA only'].forEach(function(n,i){if(i===0)return;h+='<button class="stchip'+(i===window.stCr?' on':'')+'" onclick="window.stCr='+i+';stDraw()">'+n+'</button>';});}else ST_F.forEach(function(n,i){h+='<button class="stchip'+(i===fs?' on':'')+'" onclick="stFs('+i+')">'+n+'</button>';});ft.innerHTML=h;ft.style.flexWrap=cm?'wrap':'nowrap';ft.style.whiteSpace=cm?'normal':'nowrap';if(cm)ft.classList.add('eq4');else ft.classList.remove('eq4');
  const cr=cm||fs>=6;document.getElementById('stDyw').style.display=(!cm&&fs>=6)?'flex':'none';
  let dh='';[1,3,5].forEach(function(n){dh+='<button class="stchip'+(n===days?' on':'')+'" style="padding:3px 9px;font-size:12px" onclick="stDaysSet('+n+')">'+n+' candle'+(n===1?'':'s')+'</button>';});document.getElementById('stDy').innerHTML=dh;
  let a=all.slice();
@@ -2950,6 +2953,48 @@ def w200_loop():
             time.sleep(60)
 
 
+def _agg_1h(candles):
+    """1-hour bars (slots counted from 09:15 IST, same as the broker chart): opens, closes."""
+    keys, bo, bc = [], [], []
+    for c in sorted(candles, key=lambda x: x[0]):
+        dt = datetime.fromtimestamp(c[0] / 1000.0, IST)
+        mins = dt.hour * 60 + dt.minute - (9 * 60 + 15)
+        if mins < 0:
+            continue
+        k = (dt.strftime("%Y-%m-%d"), mins // 60)
+        if keys and keys[-1] == k:
+            bc[-1] = c[4] / 100.0
+        else:
+            keys.append(k)
+            bo.append(c[1] / 100.0)
+            bc.append(c[4] / 100.0)
+    return bo, bc
+
+
+def _h1_cached(sym, ltp):
+    """1-hour EMA200 block + EMA9/21 + RSI/MACD/Hist (12 fields), recomputed at most every 15 s per stock."""
+    empty = [None, "", None, "", None, None, None, None, None, None, None, None]
+    try:
+        h1 = (heat_live.get("h1") or {}).get(sym)
+        if not h1 or len(h1[1]) < 202:
+            return empty
+        cache = heat_live.setdefault("h1c", {})
+        key = (id(h1), len(h1[1]), int(time.time() // 15))
+        hit = cache.get(sym)
+        if hit and hit[0] == key:
+            return hit[1]
+        o, c = list(h1[0]), list(h1[1])
+        if ltp and _market_hours():
+            c[-1] = ltp
+        blk = _m200_block(o, c)
+        e9, e21 = _ema_series(c, EMA_FAST)[-1], _ema_series(c, EMA_SLOW)[-1]
+        out = blk + [round(e9, 2) if e9 else None, round(e21, 2) if e21 else None] + _rsi_macd(c)
+        cache[sym] = (key, out)
+        return out
+    except Exception:
+        return empty
+
+
 def h2_loop():
     """Refresh 1-hour candles for every stock (15 min in market hours, else 2 h) and keep 2-hour bars."""
     last = 0.0
@@ -2975,6 +3020,8 @@ def h2_loop():
                         cs = _fetch_candles(i, size, frm, now_ms)
                         o, c = _agg_2h(cs)
                         got[sym] = [o, c]
+                        h1s = heat_live.setdefault("h1", {})
+                        h1s[sym] = list(_agg_1h(cs))
                         n_ok += 1
                         break
                     except Exception as exc:
@@ -3393,6 +3440,7 @@ def heat_loop():
                     r.extend(m50)
                     r.append(round((dcl[-1] / dcl[-2] - 1) * 100, 2) if (len(dcl) >= 2 and dcl[-2]) else None)
                     r.extend(_m200_cached(sym, m1))
+                    r.extend(_h1_cached(sym, r[1]))
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
