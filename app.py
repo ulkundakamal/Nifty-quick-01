@@ -96,6 +96,7 @@ PAGE = r"""<!doctype html>
 <title>NIFTY Quick OI</title>
 <style>
 *{box-sizing:border-box}
+html,body{overflow-x:clip;max-width:100%}
 body{margin:0;background:#f6f5fa;color:#171323;font:15px Arial,sans-serif}
 header{background:linear-gradient(120deg,#26004d,#5b16a8);color:white;padding:18px 16px}
 h1{font-size:23px;margin:0}.sub{opacity:.8;font-size:12px;margin-top:5px}
@@ -231,8 +232,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div style="display:flex;gap:6px;align-items:flex-start;justify-content:space-between">
 <div style="flex:0 0 auto"><div class="tabs" id="idxBar"></div>
 <div class="tabs" id="expBar"></div></div>
-<div id="giftBox" style="flex:1;min-width:0;text-align:center;border:1.5px solid #b9ad8c;border-radius:10px;padding:3px 2px;margin-top:6px;line-height:1.25"><div id="giftV" style="font-size:14px;font-weight:700">—</div><div id="giftC" style="font-size:8.5px;font-weight:700;white-space:nowrap"></div></div>
-<div style="flex:0 0 auto;text-align:right;margin-top:6px"><div id="mood" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none"></div><div id="bu" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none;margin-top:4px"></div></div>
+<div style="flex:0 1 auto;min-width:0;max-width:56%;text-align:right;margin-top:6px"><div id="mood" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none"></div><div id="bu" style="padding:3px 8px;border-radius:8px;font-size:11px;line-height:1.3;display:none;margin-top:4px"></div></div>
 </div>
 <div id="lvlLine" style="margin-top:4px;font-size:10.5px;line-height:1.4;text-align:right"></div>
 <div class="metrics" style="margin-top:10px">
@@ -314,7 +314,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <div class="status" style="padding:4px 2px">OI data is informational, not a trading recommendation. Changes are calculated from snapshots collected by this service.</div>
 </main>
 <section id="stocksMain">
-<section class="panel" id="pHeat"><h2>Nifty 50 Heatmap <span class="status">(by % change)</span></h2>
+<section class="panel" id="pHeat"><h2>Nifty 50 Heatmap <span class="status">(by % change)</span> <span class="status" id="heatTs" style="float:right;font-weight:400"></span></h2>
 <div id="heatBar"></div>
 <div id="heatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px"></div>
 <div id="heatDet"></div>
@@ -467,15 +467,6 @@ async function fastSpot(){
   liveSpot={spot:j.spot,diff:j.diff,pct:j.pct,t:Date.now()};applyLive();}catch(e){}
 }
 setInterval(fastSpot,1500);
-async function gift(){
- try{const r=await fetch('/gift',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
-  const v=document.getElementById('giftV'),c=document.getElementById('giftC'),b=document.getElementById('giftBox');
-  if(!j.last||Date.now()/1000-j.ts>120){v.textContent='\u2014';v.style.color='';c.style.color='#6b6358';c.textContent=(j.err||'waiting').slice(0,45);b.style.borderColor='#b9ad8c';return;}
-  const d=j.chg||0,col=d>0?'#0b7a3b':(d<0?'#b3261e':'#6b6358'),sg=d>0?'+':'';
-  v.textContent=j.last.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});v.style.color=col;b.style.borderColor=col;
-  c.style.color=col;c.textContent=(d>0?'\u25B2 ':(d<0?'\u25BC ':''))+sg+d.toFixed(1)+(j.pct==null?'':' ('+sg+j.pct.toFixed(2)+'%)');}catch(e){}
-}
-gift();setInterval(gift,5000);
 let swT='2';
 function setupSw(){document.querySelectorAll('#swTabs button').forEach(function(b){b.onclick=function(){swT=b.getAttribute('data-w');document.querySelectorAll('#swTabs button').forEach(function(x){x.className=(x===b)?'active':'';});if(latest)render();};});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupSw);else setupSw();
@@ -870,8 +861,8 @@ function heatDraw(){
  const f=function(a,col){return a.map(function(r){return hEsc(r[0])+' '+(r[3]>=0?'+':'')+r[3].toFixed(2)+'%';}).join('<br>');};
  mv.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div style="background:#f4f1f8;border-radius:8px;padding:6px 8px"><span style="color:#6f6878">Top gainers</span><br><span style="color:#087b42;font-weight:700">'+f(gn)+'</span></div><div style="background:#f4f1f8;border-radius:8px;padding:6px 8px"><span style="color:#6f6878">Top losers</span><br><span style="color:#c52b2b;font-weight:700">'+f(ls)+'</span></div></div>';
 }
-async function heatLoad(){try{const r=await fetch('/heat',{cache:'no-store'});if(!r.ok)return;const j=await r.json();window.heatAll=j.rows||[];const n5=j.n50?new Set(j.n50):null;window.heatRows=n5?window.heatAll.filter(function(r){return n5.has(r[0]);}):window.heatAll;window.heatErr=j.err||'';window.heatD=j;heatDraw();stDraw();}catch(e){}}
-heatLoad();setInterval(heatLoad,8000);
+async function heatLoad(){try{const r=await fetch('/heat',{cache:'no-store'});if(!r.ok)return;const j=await r.json();try{const d=new Date(),z=function(x){return (x<10?'0':'')+x;};const e=document.getElementById('heatTs');if(e)e.textContent='Updated '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds());}catch(e){}window.heatAll=j.rows||[];const n5=j.n50?new Set(j.n50):null;window.heatRows=n5?window.heatAll.filter(function(r){return n5.has(r[0]);}):window.heatAll;window.heatErr=j.err||'';window.heatD=j;heatDraw();stDraw();}catch(e){}}
+heatLoad();setInterval(heatLoad,4000);
 window.stFlt=0;window.stCr=3;window.stTf=0;window.stE=0;window.emSide=3;window.emTf=2;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
 const ST_F=['All','Gainers','Losers','Near day high','Near day low','Volume','Bullish candle','Bearish candle'];
 function setMode(m){
@@ -906,10 +897,10 @@ function pvH(s){const p=s[52];if(p==null||s[1]==null)return '';const d=(s[1]/p-1
  return '<div style="margin-top:8px;display:flex;justify-content:space-between;font-size:12px"><span style="color:#6f6878">Pivot (daily)</span><span><span style="color:'+k+'">'+p.toFixed(1)+'</span> <b style="color:'+k+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span></div>';}
 function bsH(s){const b=s[45],l=s[46];if(b==null||l==null)return '';const t=b+l;
  if(t<=0)return '<div style="font-size:11px;color:#6f6878;margin-top:8px">Buy/Sell volume: collecting since last restart\u2026</div>';
- const bp=Math.round(b/t*100);
- return '<div style="margin-top:8px;font-size:11px;color:#6f6878">Volume split (estimate)</div><div style="display:flex;height:20px;border-radius:4px;overflow:hidden;font-size:11px;font-weight:700;color:#fff;margin-top:3px"><div style="background:#087b42;width:'+bp+'%;padding:2px 6px;white-space:nowrap;overflow:hidden;min-width:62px;box-sizing:border-box">Buy '+bp+'%</div><div style="background:#c52b2b;flex:1;padding:2px 6px;text-align:right;white-space:nowrap;overflow:hidden;min-width:62px;box-sizing:border-box">Sell '+(100-bp)+'%</div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#6f6878;margin-top:2px"><span>'+cvFmt(b)+'</span><span>'+cvFmt(l)+'</span></div>';}
+ const bp=Math.round(b/t*100),cov=(s[6]>0)?t/s[6]:null,sm=(cov!=null&&cov<0.05),cB=sm?'#9c96a8':'#087b42',cS=sm?'#b8b2c2':'#c52b2b';
+ return '<div style="margin-top:8px;font-size:11px;color:#6f6878">Volume split (estimate)'+(sm?' \u00b7 small sample, do not rely':'')+'</div><div style="display:flex;height:20px;border-radius:4px;overflow:hidden;font-size:11px;font-weight:700;color:#fff;margin-top:3px"><div style="background:'+cB+';width:'+bp+'%;padding:2px 6px;white-space:nowrap;overflow:hidden;min-width:62px;box-sizing:border-box">Buy '+bp+'%</div><div style="background:'+cS+';flex:1;padding:2px 6px;text-align:right;white-space:nowrap;overflow:hidden;min-width:62px;box-sizing:border-box">Sell '+(100-bp)+'%</div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#6f6878;margin-top:2px"><span>'+cvFmt(b)+'</span><span>'+cvFmt(l)+'</span></div>'+(cov!=null?'<div style="font-size:11px;color:#6f6878;margin-top:2px">Counted '+cvFmt(t)+' of '+cvFmt(s[6])+' traded today ('+Math.round(cov*100)+'%)'+(sm?'. Too little data yet, this split can be misleading.':'')+'</div>':'');}
 function vbH(r){let h='';const x=r[6];if(x!=null){h+='<br><span style="font-size:11px;font-weight:600;color:#4a1d8c">Vol '+(r[6]!=null?cvFmt(r[6]):'\u2014')+'</span>';}
- const b=r[45],l=r[46];if(b!=null&&l!=null&&b+l>0){const p=Math.round(b/(b+l)*100);h+='<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 6px 0"><div style="background:#087b42;width:'+p+'%"></div><div style="background:#c52b2b;flex:1"></div></div><div style="font-size:11px;font-weight:700"><span style="color:#087b42">Buy '+p+'%</span> <span style="color:#6f6878">\u00b7</span> <span style="color:#c52b2b">Sell '+(100-p)+'%</span></div>';}
+ const b=r[45],l=r[46];if(b!=null&&l!=null&&b+l>0){const p=Math.round(b/(b+l)*100),sm=(r[6]>0&&(b+l)/r[6]<0.05),c1=sm?'#9c96a8':'#087b42',c2=sm?'#b8b2c2':'#c52b2b';h+='<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 6px 0"><div style="background:'+c1+';width:'+p+'%"></div><div style="background:'+c2+';flex:1"></div></div><div style="font-size:11px;font-weight:700"><span style="color:'+c1+'">Buy '+p+'%</span> <span style="color:#6f6878">\u00b7</span> <span style="color:'+c2+'">Sell '+(100-p)+'%</span>'+(sm?' <span style="font-weight:400;color:#8a8494">(few data)</span>':'')+'</div>';}
  else h+='<div style="font-size:10px;color:#8a8494;margin-top:4px">Buy/Sell: waiting for live data</div>';
  return h;}
 function pdH(r){const v=r[123];return v==null?'':'<br><span style="font-size:10.5px;color:#6f6878">Prev day <b style="color:'+(v>=0?'#087b42':'#c52b2b')+'">'+(v>=0?'+':'')+v.toFixed(2)+'%</b></span>';}
@@ -946,7 +937,7 @@ function btSimple(sn,sw,an,ap,norm,side,H,unit,label){
  let aG=-1,up=null;
  if(an>0&&ap!=null&&norm!=null){up=side==='B'?norm:100-norm;aG=an>=10?(ap>up+2?2:(ap<up-2?0:1)):-1;}
  let v,ic,bg,tx;
- if(sG<0&&aG<0){v='Too few signals';ic='\u26aa';bg='#eeeaf2';tx='#4a4a5a';}
+ if(sG<0){v='Too few signals for this stock';ic='\u26aa';bg='#eeeaf2';tx='#4a4a5a';}
  else if(aG===0||sG===0){v='Weak';ic='\ud83d\udd34';bg='#fbe0e0';tx='#c52b2b';}
  else if((sG===2&&aG!==1)||(aG===2&&sG!==1)){v='Good';ic='\ud83d\udfe2';bg='#dff2e6';tx='#087b42';}
  else{v='Mixed';ic='\ud83d\udfe1';bg='#fff4d6';tx='#8a6200';}
@@ -982,7 +973,7 @@ function btEmx(side){const d=window.btData;if(!d||!d.rows)return '';let r=null,b
 function btSide(s,side){const d=window.btData;
  const e=((d.ps||{})[s[0]]||{})[side]||[0,0];let r=null,b=null;(d.rows||[]).forEach(function(x){if(x[0]===side&&x[1]==='emx'&&x[2]===3)r=x;});(d.base||[]).forEach(function(x){if(x[0]===3)b=x;});
  return btSimple(e[0],e[1],r?r[3]:0,r?r[4]:null,b?b[1]:null,side,3,'days','EMA 9/21 candle');}
-function btStock(s){const d=window.btData;if(!d||!d.ps)return '';const B=window.stBase,side=s[B+2]||(efx(s)==='D'?'S':'B');return btSide(s,side);}
+function btStock(s){const d=window.btData;if(!d||!d.ps)return '';if(window.stTf>=2&&window.stTf<=4)return '<div style="margin-top:10px;font-size:12px;color:#6f6878">Past results are checked on 1 Day only</div>';const B=window.stBase,side=s[B+2]||(efx(s)==='D'?'S':'B');return btSide(s,side);}
 function btBoth(s){const d=window.btData;if(!d||!d.ps){btLoad();return '<div style="margin-top:10px;font-size:12px;color:#6f6878">Loading past cross results\u2026</div>';}
  return btSide(s,(s[2]==null||s[2]>=0)?'B':'S');}
 function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.innerHTML='';return;
@@ -1731,7 +1722,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/gift", "/rawgift", "/heat", "/rawheat", "/minbt", "/emabt", "/emadbg", "/backtest", "/backtest.json", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
+        if path in ("/", "/data", "/raw", "/rawdhan", "/methods", "/spot", "/rawltp", "/heat", "/rawheat", "/minbt", "/emabt", "/emadbg", "/backtest", "/backtest.json", "/candles", "/ai", "/signal", "/testpush") and not self.authorized():
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="NIFTY OI"')
             self.send_header("Content-Length", "0")
@@ -1823,12 +1814,6 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "application/json; charset=utf-8"
         elif path == "/rawheat":
             body = json.dumps(heat_live, default=str, indent=2).encode()
-            content_type = "application/json; charset=utf-8"
-        elif path == "/gift":
-            body = json.dumps({k: gift_live[k] for k in ("last", "chg", "pct", "ts", "err")}).encode()
-            content_type = "application/json; charset=utf-8"
-        elif path == "/rawgift":
-            body = json.dumps(gift_live, default=str, indent=2).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/rawltp":
             body = json.dumps(spot_live, default=str, indent=2).encode()
@@ -2196,8 +2181,7 @@ def ai_summary():
     out = {"spot": cd.get("spot"), "atm": atm, "pcr": cd.get("pcr"), "spot_change": cd.get("spot_chg"),
            "total_call_oi": cd.get("ce_total"), "total_put_oi": cd.get("pe_total"),
            "day_call_oi_change": day.get("ce"), "day_put_oi_change": day.get("pe"), "day_gross": day.get("gross"),
-           "max_pain": cd.get("max_pain"), "near_strikes (g=[ce_up,ce_down,pe_up,pe_down])": near,
-           "gift_nifty": {k: gift_live.get(k) for k in ("last", "chg", "pct")}}
+           "max_pain": cd.get("max_pain"), "near_strikes (g=[ce_up,ce_down,pe_up,pe_down])": near}
     try:
         c5 = build_candles(5)
         out["candles_5m_last6_[t,o,h,l,c]"] = c5["c"][-6:]
@@ -2245,14 +2229,6 @@ def ai_analyse():
         return {"err": f"{type(exc).__name__}: {exc}"[:300]}
 
 
-# ---------------- GIFT Nifty (free public source, display only) ----------------
-GIFT_SECONDS = float(os.environ.get("GIFT_SECONDS", "5"))
-GIFT_URL = os.environ.get("GIFT_URL", "").strip()          # optional: your own JSON url
-NSE_HOME = "https://www.nseindia.com/"
-NSE_GIFT = "https://www.nseindia.com/api/NextApi/apiClient?functionName=getGiftNifty"
-gift_live = {"last": None, "chg": None, "pct": None, "ts": 0, "err": "", "raw": None}
-
-
 def _num(v):
     try:
         if isinstance(v, bool):
@@ -2262,78 +2238,6 @@ def _num(v):
         return float(v)
     except Exception:
         return None
-
-
-def _gift_parse(o, ref=None):
-    """Find GIFT Nifty in any JSON. With `ref` (Nifty spot) only values within 8% of it are accepted."""
-    try:                                    # NSE gives it directly as data.giftNifty
-        gn = (o.get("data") or {}).get("giftNifty")
-        if isinstance(gn, dict) and _num(gn.get("lastprice")):
-            return _num(gn["lastprice"]), _num(gn.get("daychange")), _num(gn.get("perchange"))
-    except Exception:
-        pass
-    keys_last = ("lastPrice", "lastprice", "lastTradedPrice", "ltp", "LTP", "last", "price", "lastPrice1")
-    keys_chg = ("change", "chng", "netChange", "priceChange", "chg", "daychange")
-    keys_pct = ("pChange", "perChange", "perchange", "changePercent", "percentChange", "pchange", "pct")
-    keys_prev = ("previousClose", "prevClose", "pClose", "previous_close", "close")
-    cands = []
-    stack = [o]
-    while stack:
-        x = stack.pop(0)
-        if isinstance(x, dict):
-            last = next((_num(x[k]) for k in keys_last if k in x and _num(x[k]) is not None), None)
-            if last and last > 1000:
-                chg = next((_num(x[k]) for k in keys_chg if k in x and _num(x[k]) is not None), None)
-                pct = next((_num(x[k]) for k in keys_pct if k in x and _num(x[k]) is not None), None)
-                prev = next((_num(x[k]) for k in keys_prev if k in x and _num(x[k]) is not None), None)
-                if chg is None and prev:
-                    chg = last - prev
-                if pct is None and prev:
-                    pct = (last - prev) / prev * 100
-                if pct is None and chg is not None and last - chg:
-                    pct = chg / (last - chg) * 100
-                name = " ".join(str(v) for k, v in x.items() if isinstance(v, str)).lower()
-                cands.append((last, chg, pct, "gift" in name))
-            stack.extend(x.values())
-        elif isinstance(x, list):
-            stack.extend(x)
-    if ref:
-        near = [c for c in cands if abs(c[0] / ref - 1) < 0.08]
-        if not near:
-            return None
-        near.sort(key=lambda c: (not c[3], abs(c[0] - ref)))
-        return near[0][:3]
-    return cands[0][:3] if cands else None
-
-
-def gift_loop():
-    import urllib.request
-    from http.cookiejar import CookieJar
-    jar = CookieJar()
-    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    hdr = {"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
-           "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9",
-           "Referer": NSE_HOME}
-    warmed = 0.0
-    while True:
-        try:
-            if not GIFT_URL and time.time() - warmed > 300:
-                op.open(urllib.request.Request(NSE_HOME, headers=hdr), timeout=10).read(2000)
-                warmed = time.time()
-            url = GIFT_URL or NSE_GIFT
-            raw = op.open(urllib.request.Request(url, headers=hdr), timeout=10).read().decode("utf-8", "replace")
-            data = json.loads(raw)
-            gift_live["raw"] = raw[:1500]
-            got = _gift_parse(data, spot_live.get('spot') or _chain_spot_and_base()[0])
-            if got:
-                gift_live.update(last=got[0], chg=got[1], pct=got[2], ts=time.time(), err="")
-            else:
-                gift_live["err"] = "no value near Nifty spot in response (see raw)"
-        except Exception as exc:
-            gift_live["err"] = f"{type(exc).__name__}: {exc}"[:200]
-            warmed = 0.0
-        time.sleep(max(2.0, GIFT_SECONDS))
-
 
 
 def fast_spot_loop():
@@ -2376,7 +2280,7 @@ def fast_spot_loop():
 
 
 # ---------------- Nifty 50 heatmap (one get_quotes call for all stocks) ----------------
-HEAT_SECONDS = float(os.environ.get("HEAT_SECONDS", "8"))
+HEAT_SECONDS = float(os.environ.get("HEAT_SECONDS", "5"))
 NIFTY50_DEFAULT = ("ADANIENT,ADANIPORTS,APOLLOHOSP,ASIANPAINT,AXISBANK,BAJAJ-AUTO,BAJFINANCE,BAJAJFINSV,BEL,BHARTIARTL,"
                    "CIPLA,COALINDIA,DRREDDY,EICHERMOT,ETERNAL,GRASIM,HCLTECH,HDFCBANK,HDFCLIFE,HINDALCO,"
                    "HINDUNILVR,ICICIBANK,INDIGO,INFY,ITC,JIOFIN,JSWSTEEL,KOTAKBANK,LT,M&M,"
@@ -3131,6 +3035,32 @@ def _min_block(o, c):
     return blk, [b2[2], b2[3], _emx_look(c, 5)]
 
 
+def _minpack_cached(sym, m1):
+    """Minute blocks for 1/5/15/30 min (9/21/50, 9/21 extras, EMA50); recomputed only when new 1-minute candles arrive."""
+    cache = heat_live.setdefault("mpackc", {})
+    key = (m1[2][-1], len(m1[2])) if (m1 and m1[2]) else None
+    hit = cache.get(sym)
+    if hit and hit[0] == key:
+        return hit[1]
+    mblk, mext, m50 = [], [], []
+    for nmin in (1, 5, 15, 30):
+        if m1 and len(m1[1]) >= 52:
+            oo, cc = (m1[0], m1[1]) if nmin == 1 else _agg_min(m1, nmin)
+            bl, ex = _min_block(oo, cc)
+            try:
+                m50.append(round(_ema_series(cc, 50)[-1], 2) if len(cc) >= 52 else None)
+            except Exception:
+                m50.append(None)
+        else:
+            bl, ex = _min_block(None, None)
+            m50.append(None)
+        mblk.extend(bl)
+        mext.extend(ex)
+    out = (mblk, mext, m50)
+    cache[sym] = (key, out)
+    return out
+
+
 M1_KEEP = 5600
 
 
@@ -3382,22 +3312,7 @@ def heat_loop():
                         mo4, mc4 = _agg_month(dd, dop, dcl, today_s, op_, r[1])
                         c4 = _cross_lists(mo4, mc4)
                     m1 = (heat_live.get("m1") or {}).get(sym)
-                    mblk = []
-                    mext = []
-                    m50 = []
-                    for nmin in (1, 5, 15, 30):
-                        if m1 and len(m1[1]) >= 52:
-                            oo, cc = (m1[0], m1[1]) if nmin == 1 else _agg_min(m1, nmin)
-                            bl, ex = _min_block(oo, cc)
-                            try:
-                                m50.append(round(_ema_series(cc, 50)[-1], 2) if len(cc) >= 52 else None)
-                            except Exception:
-                                m50.append(None)
-                        else:
-                            bl, ex = _min_block(None, None)
-                            m50.append(None)
-                        mblk.extend(bl)
-                        mext.extend(ex)
+                    mblk, mext, m50 = _minpack_cached(sym, m1)
                     e1d = _e200(list(dcl) + [r[1]]) if dcl else None
                     e2h = _e200(h2[1]) if h2 else None
                     e1w = e3d = None
@@ -3489,7 +3404,6 @@ def main():
     threading.Thread(target=poll_loop, daemon=True).start()
     threading.Thread(target=keep_alive, daemon=True).start()
     threading.Thread(target=fast_spot_loop, daemon=True).start()
-    threading.Thread(target=gift_loop, daemon=True).start()
     threading.Thread(target=signal_loop, daemon=True).start()
     threading.Thread(target=heat_loop, daemon=True).start()
     threading.Thread(target=daily_loop, daemon=True).start()
