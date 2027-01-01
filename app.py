@@ -853,7 +853,7 @@ function heatDraw(){
  if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
   dt.innerHTML='<div style="background:#f4f1f8;border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">'+hEsc(s[0])+'</b><b style="font-size:18px;color:'+c+'">'+s[1].toFixed(2)+'</b></div>'+
    (s[2]==null?'':'<div style="font-size:13px;color:'+c+'">'+sg+s[2].toFixed(2)+' ('+sg+s[3].toFixed(2)+'%) vs previous close '+(s[7]==null?'':s[7].toFixed(2))+'</div>')+(s[123]==null?'':'<div style="font-size:12px;color:#6f6878">Previous day: <b style="color:'+(s[123]>=0?'#087b42':'#c52b2b')+'">'+(s[123]>=0?'+':'')+s[123].toFixed(2)+'%</b></div>')+
-   '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">High</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(1))+'</div><div><span style="color:#6f6878">Low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 9</span><br>'+(s[8]==null?'\u2014':s[8].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 21</span><br>'+(s[9]==null?'\u2014':s[9].toFixed(1))+'</div></div><div style="font-size:12px;color:#6f6878;margin-top:6px">Volume '+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div>'+bsH(s)+pvH(s)+btBoth(s)+'</div>';
+   '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px;font-size:12px"><div><span style="color:#6f6878">High</span><br>'+(s[4]==null?'\u2014':s[4].toFixed(1))+'</div><div><span style="color:#6f6878">Low</span><br>'+(s[5]==null?'\u2014':s[5].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 9</span><br>'+(s[8]==null?'\u2014':s[8].toFixed(1))+'</div><div><span style="color:#6f6878">EMA 21</span><br>'+(s[9]==null?'\u2014':s[9].toFixed(1))+'</div></div><div style="font-size:12px;color:#6f6878;margin-top:6px">Volume '+(s[6]==null?'\u2014':cvFmt(s[6]))+'</div>'+todayH(s)+bsH(s)+pvH(s)+btBoth(s)+'</div>';
  }else dt.innerHTML='<div class="status" style="margin-top:6px">Tap a stock to see details</div>';
  dt.style.gridColumn='1 / -1';
  if(s){const ix=rows.findIndex(function(r){return r[0]===s[0];}),cols=Math.max(1,getComputedStyle(g).gridTemplateColumns.split(' ').length),end=Math.min(rows.length-1,(Math.floor(ix/cols)+1)*cols-1);if(g.children[end])g.insertBefore(dt,g.children[end].nextSibling);}
@@ -895,6 +895,17 @@ function rmH(r,i){if(!r||r[i]==null)return '<span style="color:#aaa">\u2014</spa
  return '<span style="background:'+rb+';color:'+rc+';border-radius:6px;padding:1px 6px;font-size:11px">RSI '+v.toFixed(1)+'</span><br><span style="font-size:11px;color:'+k(m)+'">MACD '+f(m)+'</span><br><span style="font-size:11px;color:'+k(h)+'">Hist '+f(h)+'</span>';}
 function pvH(s){const p=s[52];if(p==null||s[1]==null)return '';const d=(s[1]/p-1)*100,k=d>=0?'#087b42':'#c52b2b';
  return '<div style="margin-top:8px;display:flex;justify-content:space-between;font-size:12px"><span style="color:#6f6878">Pivot (daily)</span><span><span style="color:'+k+'">'+p.toFixed(1)+'</span> <b style="color:'+k+'">'+(d>=0?'+':'')+d.toFixed(1)+'%</b></span></div>';}
+function todayH(s){const p=s[1];if(p==null)return '';const G='#087b42',R='#c52b2b',M='#6f6878';let L=[];
+ const e9=s[8],e21=s[9];
+ if(e9!=null&&e21!=null){const a9=p>=e9,a21=p>=e21;L.push(a9&&a21?['Price is above EMA 9 and EMA 21 (daily)',G]:(!a9&&!a21?['Price is below EMA 9 and EMA 21 (daily)',R]:['Price is between EMA 9 and EMA 21 (daily)',M]));}
+ if(s[4]!=null&&s[5]!=null&&s[4]>s[5]){const q=Math.round((p-s[5])/(s[4]-s[5])*100);L.push(['Today\u2019s range: price is at '+q+'% (0% = day low, 100% = day high)',q>=66?G:(q<=33?R:M)]);}
+ if(s[52]!=null){L.push([p>=s[52]?'Price is above today\u2019s pivot':'Price is below today\u2019s pivot',p>=s[52]?G:R]);}
+ let h='<div style="background:#fff;border:1px solid #e3dcee;border-radius:8px;padding:8px 10px;margin-top:10px"><div style="font-size:12px;font-weight:700;color:#4a1d8c">Today at a glance</div>';
+ L.forEach(function(x){h+='<div style="font-size:12px;margin-top:3px;color:'+x[1]+'">\u2022 '+x[0]+'</div>';});
+ const T=[['1 Day',10],['1 Min',77],['5 Min',85],['15 Min',93],['30 Min',101]];let c='';
+ T.forEach(function(t){const ty=s[t[1]],ag=s[t[1]+1];if(ty!=='B'&&ty!=='S')return;const col=ty==='B'?G:R;c+='<div style="font-size:12px;margin-top:3px"><b>'+t[0]+'</b>: <span style="color:'+col+';font-weight:700">'+(ty==='B'?'EMA 9 above 21 (up)':'EMA 9 below 21 (down)')+'</span> <span style="color:'+M+'">\u00b7 '+(ag==null?'':(ag===0?'cross now':'cross '+ag+' candle'+(ag>1?'s':'')+' ago'))+'</span></div>';});
+ if(c)h+='<div style="font-size:11px;color:'+M+';margin-top:6px">EMA 9/21 now, by time frame</div>'+c;
+ return h+'</div>';}
 function bsH(s){const b=s[45],l=s[46];if(b==null||l==null)return '';const t=b+l;
  if(t<=0)return '<div style="font-size:11px;color:#6f6878;margin-top:8px">Buy/Sell volume: collecting since last restart\u2026</div>';
  const bp=Math.round(b/t*100),cov=(s[6]>0)?t/s[6]:null,sm=(cov!=null&&cov<0.05),cB=sm?'#9c96a8':'#087b42',cS=sm?'#b8b2c2':'#c52b2b';
