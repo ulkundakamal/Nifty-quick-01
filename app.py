@@ -223,6 +223,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 .pt th,.pt td{text-align:center!important;padding:6px 2px;font-size:11px;width:auto!important}
 .pt .tag{font-size:8px}
 .pt .pctsm{display:block;font-size:9px}
+#stPanel.col>*:not(#stTitle):not(#stColBtn){display:none!important}
 </style>
 </head>
 <body>
@@ -320,11 +321,12 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 <section id="stocksMain">
 <section class="panel" id="pHeat"><h2>Nifty 50 Heatmap <span class="status">(by % change)</span> <span class="status" id="heatTs" style="float:right;font-weight:400"></span></h2>
 <div id="heatBar"></div>
-<div id="heatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px"></div>
+<div id="heatGrid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-top:8px"></div>
 <div id="heatDet"></div>
 <div id="heatMv"></div>
 </section>
-<div class="panel" style="padding:10px">
+<div class="panel" id="stPanel" style="padding:10px;position:relative">
+<button id="stColBtn" onclick="stColTog()" style="display:none;position:absolute;right:10px;top:8px;border:1px solid #d3c8e6;background:#f4effb;color:#4a1d8c;border-radius:14px;padding:3px 12px;font-size:12px;font-weight:700"></button>
 <div id="stTitle" style="font-size:16px;font-weight:700;margin-bottom:6px">Stocks <span class="status">Nifty 50</span></div>
 <div id="stBar"></div>
 <div id="stTf" style="display:none;gap:6px;margin:8px 0 0"></div>
@@ -851,7 +853,7 @@ function heatDraw(){
  let up=0,dn=0;rows.forEach(function(r){if(r[3]==null)return;if(r[3]>=0)up++;else dn++;});const tot=Math.max(1,up+dn);
  bar.innerHTML='<div style="display:flex;height:24px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up/tot*100).toFixed(1)+'%;padding:4px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Up '+up+' \u00b7 Buy '+Math.round(up/Math.max(1,up+dn)*100)+'%</div><div style="background:#c52b2b;flex:1;padding:4px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Down '+dn+' \u00b7 Sell '+Math.round(dn/Math.max(1,up+dn)*100)+'%</div></div>';
  let h='';rows.forEach(function(r){const sel=window.heatSel===r[0];
-  h+='<div onclick="heatPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="cursor:pointer;background:'+hShade(r[3])+';border:2px solid '+(sel?'#7a3bd1':'transparent')+';border-radius:6px;padding:6px 2px;text-align:center;color:#fff;min-width:0"><div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+hEsc(r[0])+'</div><div style="font-size:12px">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</div></div>';});
+  h+='<div onclick="heatPick(this.dataset.s)" data-s="'+hEsc(r[0])+'" style="cursor:pointer;background:'+hShade(r[3])+';border:2px solid '+(sel?'#7a3bd1':'transparent')+';border-radius:6px;padding:6px 1px;text-align:center;color:#fff;min-width:0"><div style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px">'+hEsc(r[0])+'</div><div style="font-size:11px">'+(r[3]==null?'\u2014':(r[3]>=0?'+':'')+r[3].toFixed(2)+'%')+'</div></div>';});
  g.innerHTML=h;
  const s=window.heatSel?rows.find(function(r){return r[0]===window.heatSel;}):null;
  if(s){const c=(s[2]||0)>=0?'#087b42':'#c52b2b',sg=(s[2]||0)>=0?'+':'';
@@ -867,10 +869,13 @@ function heatDraw(){
 }
 async function heatLoad(){try{const r=await fetch('/heat',{cache:'no-store'});if(!r.ok)return;const j=await r.json();try{const d=new Date(),z=function(x){return (x<10?'0':'')+x;};const e=document.getElementById('heatTs');if(e)e.textContent='Updated '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds());}catch(e){}window.heatAll=j.rows||[];const n5=j.n50?new Set(j.n50):null;window.heatRows=n5?window.heatAll.filter(function(r){return n5.has(r[0]);}):window.heatAll;window.heatErr=j.err||'';window.heatD=j;heatDraw();stDraw();}catch(e){}}
 heatLoad();setInterval(heatLoad,4000);
-window.stFlt=0;window.stCr=3;window.stTf=0;window.stE=0;window.emSide=3;window.emTf=4;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
+try{window.stCol=(localStorage.getItem('stCol')!=='0');}catch(x){window.stCol=true;}window.stFlt=0;window.stCr=3;window.stTf=0;window.stE=0;window.emSide=3;window.emTf=4;window.stBase=8;window.stDays=3;window.stSel=null;window.stMode='nifty';
 const ST_F=['All','Gainers','Losers','Near day high','Near day low','Volume','Bullish candle','Bearish candle'];
+function stColApply(){const p=document.getElementById('stPanel'),b=document.getElementById('stColBtn');if(!p||!b)return;const on=window.stMode==='stocks';b.style.display=on?'':'none';const c=on&&window.stCol!==false;p.classList.toggle('col',c);b.textContent=c?'Show \u25be':'Hide \u25b4';}
+function stColTog(){window.stCol=(window.stCol===false);try{localStorage.setItem('stCol',window.stCol?'1':'0');}catch(x){}stColApply();}
 function setMode(m){
  window.stMode=m;try{localStorage.setItem('mode',m);}catch(x){}
+ stColApply();
  const a=document.getElementById('niftyMain'),b=document.getElementById('stocksMain'),n=document.getElementById('navBar');
  document.body.classList.remove('intra');const sk=(m==='stocks'||m==='cross'||m==='ema'||m==='min');
  if(a)a.style.display=sk?'none':'';
@@ -932,7 +937,7 @@ function emDraw(){restoreDet();
  const all=(window.heatAll||[]).filter(function(r){return r[IE]!=null&&r[1]!=null&&r[IT]&&r[IA]!=null&&r[IA]<3;}).map(function(r){return {r:r,d:(r[1]/r[IE]-1)*100};});
  const up=all.filter(function(x){return x.r[IT]==='B';}),dn=all.filter(function(x){return x.r[IT]==='S';}),tot=Math.max(1,up.length+dn.length);
  const loading=hr?(!(hd.h2n>=hd.dtot)):mn?(!hd.m1n):(wk?(hd.w200n!=null&&hd.w200n<hd.dtot):(hd.dn!=null&&hd.dn<hd.dtot));
- const lmsg=hr?'Loading hourly candles '+(hd.h2n||0)+'/'+hd.dtot+'\u2026':mn?'Loading minute candles\u2026':wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
+ const lmsg=hr?'Loading hourly candles '+(hd.h2n||0)+'/'+hd.dtot+'\u2026'+(hd.h2err?' Problem: '+hd.h2err:(!hd.dday?' (waiting for daily candles first)':'')):mn?'Loading minute candles\u2026':wk?'Loading weekly history '+(hd.w200n||0)+'/'+hd.dtot+'\u2026':'Loading daily candles '+hd.dn+'/'+hd.dtot+'\u2026';
  bar.innerHTML=(window.heatAll||[]).length?'<div style="display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700;color:#fff"><div style="background:#087b42;width:'+(up.length/tot*100).toFixed(1)+'%;padding:3px 8px;white-space:nowrap;overflow:hidden;min-width:104px;box-sizing:border-box">Cross up '+up.length+'</div><div style="background:#c52b2b;flex:1;padding:3px 8px;text-align:right;white-space:nowrap;overflow:hidden;min-width:112px;box-sizing:border-box">Cross down '+dn.length+'</div></div>':'<div class="status">'+(loading?lmsg:'Collecting stock prices\u2026')+'</div>';
  window.emSide=3;fl.innerHTML='';fl.style.display='none';
  if(mn&&!loading&&!(window.heatAll||[]).some(function(r){return r[MB]!=null;})){bar.innerHTML='';document.getElementById('stRows').innerHTML='<div class="status" style="padding:10px">Not enough history yet: EMA 200 on '+(['1-minute','15-minute','','','1-hour'][window.emTf])+' candles needs '+(hr?'about 200 hourly candles (about 30 trading days), loaded after every restart':(window.emTf===0?'about 1 trading day':'about 8 trading days')+' of 1-minute data. It builds up after every restart')+', please check again later.</div>';document.getElementById('stNote').textContent='';document.getElementById('stDet').innerHTML='';return;}
@@ -1780,7 +1785,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps(ai_analyse()).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/heat":
-            body = json.dumps({"rows": heat_live["rows"], "ts": heat_live["ts"], "err": heat_live["err"], "missing": heat_live["missing"], "dn": heat_live["dn"], "dtot": len(heat_live["ids"]), "dday": heat_live["dday"], "n50": NIFTY50, "h2n": heat_live.get("h2n", 0), "w200n": heat_live.get("w200n", 0), "m1n": heat_live.get("m1n", 0), "m1err": heat_live.get("m1err", "")}).encode()
+            body = json.dumps({"rows": heat_live["rows"], "ts": heat_live["ts"], "err": heat_live["err"], "missing": heat_live["missing"], "dn": heat_live["dn"], "dtot": len(heat_live["ids"]), "dday": heat_live["dday"], "n50": NIFTY50, "h2n": heat_live.get("h2n", 0), "h2err": heat_live.get("h2err", ""), "w200n": heat_live.get("w200n", 0), "m1n": heat_live.get("m1n", 0), "m1err": heat_live.get("m1err", "")}).encode()
             content_type = "application/json; charset=utf-8"
         elif path == "/minbt":
             from urllib.parse import parse_qs
@@ -3010,14 +3015,38 @@ def h2_loop():
                 continue
             now_ms = int(time.time() * 1000)
             frm = now_ms - 110 * 86400 * 1000
-            size = getattr(SahiAPI, "CANDLE_1H", "1h")
+            sizes = [heat_live.get("h1size")] if heat_live.get("h1size") else []
+            for _s in (getattr(SahiAPI, "CANDLE_1H", None), getattr(SahiAPI, "CANDLE_60M", None), "1h", "60m", "1H", "60", "1hr", "hour"):
+                if _s and _s not in sizes:
+                    sizes.append(_s)
             got = heat_live.get("h2") or {}
             heat_live["h2"] = got
             n_ok = 0
+            ntried = 0
             for sym, i in ids.items():
                 for _ in range(3):
                     try:
-                        cs = _fetch_candles(i, size, frm, now_ms)
+                        cs = None
+                        last_exc = None
+                        for size in list(sizes):
+                            try:
+                                cs = _fetch_candles(i, size, frm, now_ms)
+                                if cs and len(cs) > 20:
+                                    if heat_live.get("h1size") != size:
+                                        heat_live["h1size"] = size
+                                        sizes[:] = [size] + [x for x in sizes if x != size]
+                                    break
+                                last_exc = RuntimeError("size %r returned %d candles" % (size, len(cs or [])))
+                                cs = None
+                            except Exception as e2:
+                                low2 = str(e2).lower()
+                                if "429" in low2 or "ratelimit" in low2:
+                                    raise
+                                last_exc = e2
+                                cs = None
+                        if cs is None:
+                            raise last_exc or RuntimeError("no hourly candles")
+                        heat_live["h2err"] = ""
                         o, c = _agg_2h(cs)
                         got[sym] = [o, c]
                         h1s = heat_live.setdefault("h1", {})
@@ -3032,8 +3061,11 @@ def h2_loop():
                             heat_live["h2err"] = f"{type(exc).__name__}: {exc}"[:160]
                             break
                 heat_live["h2n"] = n_ok
+                ntried += 1
+                if n_ok == 0 and ntried >= 4:
+                    break
                 time.sleep(0.7)
-            last = time.time()
+            last = time.time() if n_ok else time.time() - gap + 300
         except Exception:
             time.sleep(60)
 
