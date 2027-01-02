@@ -891,6 +891,7 @@ function cpBtn(sym){return '<button onclick="event.stopPropagation();cpSym(this,
 function cpSym(b,t){const ok=function(){b.textContent='\u2713 Copied '+t;setTimeout(function(){b.textContent='\u29c9 Copy';},2500);};try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){cpOld(t,ok);});return;}}catch(e){}cpOld(t,ok);}
 function cpOld(t,ok){try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.focus();a.select();document.execCommand('copy');document.body.removeChild(a);ok();}catch(e){}}
 function setMode(m){
+ if(m==='brk'&&window.stMode!=='brk'){window.brF='H';window.brGo=false;window.brN=false;window.brSel=null;}
  window.stMode=m;try{localStorage.setItem('mode',m);}catch(x){}
  stColApply();
  if(m==='stocks'){const t1=document.getElementById('stTf');if(t1){t1.style.display='none';t1.innerHTML='';}}
@@ -1045,10 +1046,10 @@ function brDraw(){restoreDet();
   x.sc=x.t.filter(function(q){return q[1];}).length;});
  const sel=function(k){return all.filter(function(x){return x.k===k&&(!window.brGo||x.sc>=4);});};
  const nH=sel('H').length,nL=sel('L').length,nN=sel('N').length,nM=sel('M').length;
- bar.innerHTML='';fl.style.display='block';
+ bar.innerHTML='';fl.style.display='block';fl.style.overflow='visible';
  const ch=function(id,t,n){return '<button class="stchip'+(window.brF===id?' on':'')+'" onclick="window.brF=\''+id+'\';window.brSel=null;brDraw()">'+t+' '+n+'</button>';};
  const tg=function(on,t,js){return '<button class="stchip'+(on?' on':'')+'" onclick="'+js+';brDraw()">'+(on?'\u2713 ':'')+t+'</button>';};
- fl.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px">'+ch('H','High',nH)+ch('L','Low',nL)+ch('N','Near ▲',nN)+ch('M','Near ▼',nM)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+tg(window.brGo,'Good only (4+ of 5)','window.brGo=!window.brGo')+tg(window.brN,'Nifty 50','window.brN=!window.brN')+'</div>';
+ fl.innerHTML='<div style="flex:1 1 100%;min-width:100%;white-space:normal"><div style="display:flex;flex-wrap:wrap;gap:6px">'+ch('H','High',nH)+ch('L','Low',nL)+ch('N','Near ▲',nN)+ch('M','Near ▼',nM)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+tg(window.brGo,'Good only (4+ of 5)','window.brGo=!window.brGo')+tg(window.brN,'Nifty 50','window.brN=!window.brN')+'</div></div>';
  if(!(window.heatAll||[]).length){rw.innerHTML='<div class="status" style="padding:10px">Collecting stock prices\u2026</div>';return;}
  if(!all.length){const hd=window.heatD||{};rw.innerHTML='<div class="status" style="padding:10px">Loading daily candles '+(hd.dn||0)+'/'+(hd.dtot||'?')+'\u2026 (20-day high/low needs them)</div>';document.getElementById('stNote').textContent='';return;}
  const a=sel(window.brF).sort(function(x,y){return (y.sc-x.sc)||((window.brF==='L'||window.brF==='M')?x.bl-y.bl:y.ah-x.ah);});
