@@ -224,6 +224,7 @@ th:nth-child(3),td:nth-child(3){text-align:center}
 .pt .tag{font-size:8px}
 .pt .pctsm{display:block;font-size:9px}
 #stPanel.col>*:not(#stTitle):not(#stColBtn){display:none!important}
+body{background:#dcecf8}.card,#stPanel,#navBar{background:#f4f9fd}
 </style>
 </head>
 <body>
@@ -3520,6 +3521,7 @@ def main():
     threading.Thread(target=heat_loop, daemon=True).start()
     threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=w200_loop, daemon=True).start()
+    threading.Thread(target=h2_loop, daemon=True).start()
     threading.Thread(target=m1_loop, daemon=True).start()
     if DHAN_CLIENT_ID and DHAN_TOKEN:
         threading.Thread(target=dhan_loop, daemon=True).start()
