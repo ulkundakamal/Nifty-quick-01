@@ -3071,6 +3071,7 @@ def h2_loop():
                     except Exception as exc:
                         low_ = str(exc).lower()
                         if "429" in low_ or "ratelimit" in low_:
+                            heat_live["h2err"] = "rate limit (429), retrying"
                             time.sleep(15)
                         else:
                             heat_live["h2err"] = f"{type(exc).__name__}: {exc}"[:160]
@@ -3081,7 +3082,10 @@ def h2_loop():
                     break
                 time.sleep(0.7)
             last = time.time() if n_ok else time.time() - gap + 300
-        except Exception:
+            if not n_ok and not heat_live.get("h2err"):
+                heat_live["h2err"] = "no hourly candles returned"
+        except Exception as exc_o:
+            heat_live["h2err"] = ("loop: " + f"{type(exc_o).__name__}: {exc_o}")[:160]
             time.sleep(60)
 
 
