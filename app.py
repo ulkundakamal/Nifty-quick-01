@@ -1025,34 +1025,39 @@ function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.inne
  h+='<div style="font-size:11px;color:#6f6878;margin-top:4px">Win % = price moved in the signal direction after N days. Green = clearly better than a normal day, red = worse. Past results are not a promise.</div></div>';
  el.innerHTML=h;}
 async function btLoad(){const hd=window.heatD||{},now=Date.now();if(window.btBusy)return;const done=window.btData&&window.btData.n&&hd.dn!=null&&window.btN>=hd.dn;if(done)return;if(window.btT&&now-window.btT<60000&&window.btData)return;window.btBusy=true;window.btT=now;try{const r=await fetch('/backtest.json',{cache:'no-store'});if(r.ok){window.btData=await r.json();window.btN=window.btData.n;if(window.stSel||window.gPct||window.stMode==='cross'||window.stMode==='stocks')stDraw();if(window.heatSel)heatDraw();}}catch(e){}window.btBusy=false;}
-window.brF=window.brF||'H';window.brV=window.brV||false;window.brSel=null;
+window.brF=window.brF||'H';if(window.brV===undefined)window.brV=true;if(window.brG===undefined)window.brG=true;if(window.brS===undefined)window.brS=true;window.brSel=null;window.brP=window.brP||20;window.brN=window.brN||false;window.brT=window.brT||0;
 function brDraw(){restoreDet();
  const hh=document.getElementById('stHdr');if(hh)hh.style.display='none';
  const bar=document.getElementById('stBar'),fl=document.getElementById('stFt'),tw=document.getElementById('stTf'),rw=document.getElementById('stRows');if(!bar||!rw)return;
  document.getElementById('stDyw').style.display='none';tw.style.display='none';tw.innerHTML='';
- document.getElementById('stTitle').innerHTML='Breakout <span class="status">F&amp;O stocks \u00b7 20-day high / low</span>';
+ const P=window.brP===50?50:20,hi=P===50?148:145,lo=P===50?149:146;
+ document.getElementById('stTitle').innerHTML='Breakout <span class="status">F&amp;O stocks \u00b7 '+P+'-day high / low</span>';
  const f1=function(v){return v==null?'\u2014':v.toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1});};
- const all=(window.heatAll||[]).filter(function(r){return r.length>147&&r[145]!=null&&r[146]!=null&&r[1]!=null&&r[1]>0;}).map(function(r){const p=r[1],h=r[145],l=r[146],av=r[147],vr=(av&&r[6])?r[6]/av:null;let k='';if(p>h)k='H';else if(p<l)k='L';else if(p>=h*0.98)k='N';return {r:r,k:k,h:h,l:l,vr:vr,ah:(p/h-1)*100,bl:(p/l-1)*100};});
- const sel=function(k){return all.filter(function(x){return x.k===k&&(!window.brV||(x.vr!=null&&x.vr>=1.5));});};
+ const n5=(window.heatD&&window.heatD.n50)?new Set(window.heatD.n50):null;
+ const all=(window.heatAll||[]).filter(function(r){return r.length>149&&r[hi]!=null&&r[lo]!=null&&r[1]!=null&&r[1]>0&&(!window.brN||!n5||n5.has(r[0]));}).map(function(r){const p=r[1],h=r[hi],l=r[lo],av=r[147],vr=(av&&r[6])?r[6]/av:null;let k='';if(p>h)k='H';else if(p<l)k='L';else if(p>=h*0.98)k='N';return {r:r,k:k,h:h,l:l,vr:vr,ah:(p/h-1)*100,bl:(p/l-1)*100};});
+ {const v0=all.map(function(x){return x.vr;}).filter(function(v){return v!=null&&v>0;}).sort(function(a,b){return a-b;});if(v0.length>=10){const md=v0[Math.floor(v0.length/2)];if(md>0)all.forEach(function(x){if(x.vr!=null)x.vr=x.vr/md;});}}
+ const sel=function(k){return all.filter(function(x){if(x.k!==k)return false;if(window.brV&&!(x.vr!=null&&x.vr>=1.5))return false;if(window.brS){const q=x.r,rg=(q[4]||0)-(q[5]||0);if(!(rg>0))return false;const ps=(q[1]-q[5])/rg;if(k==='L'?ps>0.3:ps<0.7)return false;}if(window.brG){const c=x.r[3]||0;if(k==='H'&&c<=0)return false;if(k==='L'&&c>=0)return false;if(k==='N'&&c<=0)return false;}return true;});};
  const nH=sel('H').length,nL=sel('L').length,nN=sel('N').length;
- bar.innerHTML='';fl.style.display='flex';
+ bar.innerHTML='';fl.style.display='block';
  const ch=function(id,t,n){return '<button class="stchip'+(window.brF===id?' on':'')+'" onclick="window.brF=\''+id+'\';window.brSel=null;brDraw()">'+t+' '+n+'</button>';};
- fl.innerHTML=ch('H','High',nH)+ch('L','Low',nL)+ch('N','Near',nN)+'<button class="stchip'+(window.brV?' on':'')+'" onclick="window.brV=!window.brV;brDraw()">'+(window.brV?'\u2713 ':'')+'Vol 1.5x</button>';
+ const tg=function(on,t,js){return '<button class="stchip'+(on?' on':'')+'" onclick="'+js+';brDraw()">'+(on?'\u2713 ':'')+t+'</button>';};
+ const cap=window.brT||0;
+ fl.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px">'+ch('H','High',nH)+ch('L','Low',nL)+ch('N','Near',nN)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+tg(window.brV,'Vol 1.5x','window.brV=!window.brV')+tg(P===50,'50 days','window.brP=(window.brP===50?20:50)')+tg(window.brN,'Nifty 50','window.brN=!window.brN')+tg(window.brG,'Day agrees','window.brG=!window.brG')+tg(window.brS,'Strong','window.brS=!window.brS')+tg(cap===10,'Top 10','window.brT=(window.brT===10?0:10)')+'</div>';
  if(!(window.heatAll||[]).length){rw.innerHTML='<div class="status" style="padding:10px">Collecting stock prices\u2026</div>';return;}
- if(!all.length){const hd=window.heatD||{};rw.innerHTML='<div class="status" style="padding:10px">Loading daily candles '+(hd.dn||0)+'/'+(hd.dtot||'?')+'\u2026 (20-day high/low needs them)</div>';document.getElementById('stNote').textContent='';return;}
- const a=sel(window.brF).sort(function(x,y){return window.brF==='L'?x.bl-y.bl:(window.brF==='N'?y.ah-x.ah:y.ah-x.ah);});
- let h='<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:11px;color:#6f6878;padding:0 6px 4px"><span>Stock</span><span style="text-align:center">Volume</span><span style="text-align:right">Price</span></div>';
+ if(!all.length){const hd=window.heatD||{};rw.innerHTML='<div class="status" style="padding:10px">Loading daily candles '+(hd.dn||0)+'/'+(hd.dtot||'?')+'\u2026 ('+P+'-day high/low needs them)</div>';document.getElementById('stNote').textContent='';return;}
+ let a=sel(window.brF).sort(function(x,y){return window.brF==='L'?x.bl-y.bl:y.ah-x.ah;});const tot=a.length;if(cap>0)a=a.slice(0,cap);
+ let h='<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:11px;color:#6f6878;padding:0 6px 4px"><span>Stock ('+a.length+(tot>a.length?' of '+tot:'')+')</span><span style="text-align:center">Volume</span><span style="text-align:right">Price</span></div>';
  if(!a.length)h+='<div class="status" style="padding:10px">No stock here right now.</div>';
- a.forEach(function(x){const r=x.r,up=(r[3]||0)>=0,cl=up?'#087b42':'#c52b2b';
+ a.forEach(function(x){const r=x.r,up=(r[3]||0)>=0,cl=up?'#087b42':'#c52b2b',kc=x.k==='L'?'#c52b2b':(x.k==='H'?'#087b42':'#6f6878');
   const sub=window.brF==='L'?(Math.abs(x.bl).toFixed(2)+'% '+(x.bl<0?'below':'above')+' low '+f1(x.l)):(x.ah>=0?x.ah.toFixed(2)+'% above high '+f1(x.h):Math.abs(x.ah).toFixed(2)+'% under high '+f1(x.h));
   const vt=x.vr==null?'\u2014':x.vr.toFixed(2)+'x';const vc=(x.vr!=null&&x.vr>=1.5)?'#4a1d8c':'#6f6878';
   const on=window.brSel===r[0];
-  h+='<div onclick="window.brSel=(window.brSel===this.dataset.s?null:this.dataset.s);brDraw()" data-s="'+hEsc(r[0])+'" style="padding:7px 6px;border-bottom:1px solid #eee;'+(on?'background:#efe8f8':'')+'"><div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center"><span style="font-weight:700">'+hEsc(r[0])+'</span><span style="text-align:center;font-weight:700;color:'+vc+'">'+vt+'</span><span style="text-align:right;font-weight:700">'+f1(r[1])+'</span></div><div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:12px;margin-top:1px"><span style="color:'+cl+';grid-column:1/3">'+sub+'</span><span style="text-align:right;color:'+cl+'">'+((r[3]>=0?'+':'')+(r[3]==null?'\u2014':r[3].toFixed(2)))+'%</span></div>';
+  h+='<div onclick="window.brSel=(window.brSel===this.dataset.s?null:this.dataset.s);brDraw()" data-s="'+hEsc(r[0])+'" style="padding:7px 6px;border-bottom:1px solid #eee;'+(on?'background:#efe8f8':'')+'"><div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;align-items:center"><span style="font-weight:700">'+hEsc(r[0])+'</span><span style="text-align:center;font-weight:700;color:'+vc+'">'+vt+'</span><span style="text-align:right;font-weight:700">'+f1(r[1])+'</span></div><div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:12px;margin-top:1px"><span style="color:'+kc+';grid-column:1/3">'+sub+'</span><span style="text-align:right;color:'+cl+'">'+((r[3]>=0?'+':'')+(r[3]==null?'\u2014':r[3].toFixed(2)))+'%</span></div>';
   if(on){const g=function(l,v){return '<div><div style="font-size:11px;color:#6f6878">'+l+'</div><div style="font-weight:700">'+v+'</div></div>';};
-   h+='<div style="margin-top:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px">'+g('20-day high',f1(x.h))+g('20-day low',f1(x.l))+g('Volume',x.vr==null?'\u2014':x.vr.toFixed(2)+'x average')+g('Day high',f1(r[4]))+g('Day low',f1(r[5]))+g('Prev close',f1(r[7]))+'</div><div style="margin-top:6px"><button class="stchip" onclick="event.stopPropagation();try{navigator.clipboard.writeText(\''+hEsc(r[0])+'\');}catch(e){}">Copy</button></div>';}
+   h+='<div style="margin-top:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px">'+g(P+'-day high',f1(x.h))+g(P+'-day low',f1(x.l))+g('Volume',x.vr==null?'\u2014':x.vr.toFixed(2)+'x normal')+g('Day high',f1(r[4]))+g('Day low',f1(r[5]))+g('Prev close',f1(r[7]))+'</div><div style="margin-top:6px"><button class="stchip" onclick="event.stopPropagation();try{navigator.clipboard.writeText(\''+hEsc(r[0])+'\');}catch(e){}">Copy</button></div>';}
   h+='</div>';});
  rw.innerHTML=h;
- document.getElementById('stNote').textContent='High = price above the highest price of the previous 20 trading days. Low = below the lowest. Near = within 2% under the high. Volume = today\u2019s total so far against the 20-day full-day average, so it is naturally small in the morning. Not advice.';
+ document.getElementById('stNote').textContent='High = price above the highest price of the previous '+P+' trading days. Low = below the lowest. Near = within 2% under the high. Vol 1.5x = stock\u2019s volume vs its own average is 1.5x the typical stock\u2019s. Day agrees = High/Near only if up today, Low only if down today. Strong = price in the top 30% of today\u2019s range (bottom 30% for Low). Not advice.';
 }
 function stDraw(){restoreDet();if(window.stMode==='stocks'){const t0=document.getElementById('stTf');if(t0){t0.style.display='none';t0.innerHTML='';}}
  if(window.stMode==='cross'){btDraw();btLoad();}else{const e0=document.getElementById('stBt');if(e0)e0.innerHTML='';}
@@ -3535,10 +3540,14 @@ def heat_loop():
                         _hh = (heat_live.get("dhl") or {}).get(sym)
                         if _hh and len(_hh[0]) >= 5:
                             r.extend([round(max(_hh[0][-20:]), 2), round(min(_hh[1][-20:]), 2), round(av_, 0) if av_ else None])
+                            if len(_hh[0]) >= 30:
+                                r.extend([round(max(_hh[0][-50:]), 2), round(min(_hh[1][-50:]), 2)])
+                            else:
+                                r.extend([None, None])
                         else:
-                            r.extend([None, None, None])
+                            r.extend([None, None, None, None, None])
                     except Exception:
-                        r.extend([None, None, None])
+                        r.extend([None] * max(0, 150 - len(r)))
                     rows.append(r)
             if rows:
                 heat_live["rows"] = rows
