@@ -890,6 +890,7 @@ function cpOld(t,ok){try{const a=document.createElement('textarea');a.value=t;a.
 function setMode(m){
  window.stMode=m;try{localStorage.setItem('mode',m);}catch(x){}
  stColApply();
+ if(m==='stocks'){const t1=document.getElementById('stTf');if(t1){t1.style.display='none';t1.innerHTML='';}}
  const a=document.getElementById('niftyMain'),b=document.getElementById('stocksMain'),n=document.getElementById('navBar');
  document.body.classList.remove('intra');const sk=(m==='stocks'||m==='cross'||m==='ema'||m==='min');
  if(a)a.style.display=sk?'none':'';
@@ -1024,7 +1025,7 @@ function btDraw(){const el=document.getElementById('stBt');if(!el)return;el.inne
  h+='<div style="font-size:11px;color:#6f6878;margin-top:4px">Win % = price moved in the signal direction after N days. Green = clearly better than a normal day, red = worse. Past results are not a promise.</div></div>';
  el.innerHTML=h;}
 async function btLoad(){const hd=window.heatD||{},now=Date.now();if(window.btBusy)return;const done=window.btData&&window.btData.n&&hd.dn!=null&&window.btN>=hd.dn;if(done)return;if(window.btT&&now-window.btT<60000&&window.btData)return;window.btBusy=true;window.btT=now;try{const r=await fetch('/backtest.json',{cache:'no-store'});if(r.ok){window.btData=await r.json();window.btN=window.btData.n;if(window.stSel||window.gPct||window.stMode==='cross'||window.stMode==='stocks')stDraw();if(window.heatSel)heatDraw();}}catch(e){}window.btBusy=false;}
-function stDraw(){restoreDet();
+function stDraw(){restoreDet();if(window.stMode==='stocks'){const t0=document.getElementById('stTf');if(t0){t0.style.display='none';t0.innerHTML='';}}
  if(window.stMode==='cross'){btDraw();btLoad();}else{const e0=document.getElementById('stBt');if(e0)e0.innerHTML='';}
  if(window.stMode==='ema'){emDraw();return;}
  const MIN=window.stMode==='min';if(!MIN&&window.stTf>=5)window.stTf=0;if(MIN){window.stTf=5+(window.mTf||0);if(window.mRule==null)window.mRule=0;if(window._minInit==null){window._minInit=1;window.stCr=1;}}
