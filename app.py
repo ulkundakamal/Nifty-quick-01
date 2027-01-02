@@ -1035,24 +1035,24 @@ function brDraw(){restoreDet();
  const f1=function(v){return v==null?'\u2014':v.toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1});};
  const n5=(window.heatD&&window.heatD.n50)?new Set(window.heatD.n50):null;
  const B0=(window.heatD&&window.heatD.brk0)||150;
- const all=(window.heatAll||[]).filter(function(r){return r.length>B0+2&&r[B0]!=null&&r[B0+1]!=null&&r[1]!=null&&r[1]>0&&(!window.brN||!n5||n5.has(r[0]));}).map(function(r){const p=r[1],h=r[B0],l=r[B0+1],av=r[B0+2],vr=(av&&r[6])?r[6]/av:null;let k='';if(p>h)k='H';else if(p<l)k='L';else if(p>=h*0.98)k='N';return {r:r,k:k,h:h,l:l,vr:vr,ah:(p/h-1)*100,bl:(p/l-1)*100};});
+ const all=(window.heatAll||[]).filter(function(r){return r.length>B0+2&&r[B0]!=null&&r[B0+1]!=null&&r[1]!=null&&r[1]>0&&(!window.brN||!n5||n5.has(r[0]));}).map(function(r){const p=r[1],h=r[B0],l=r[B0+1],av=r[B0+2],vr=(av&&r[6])?r[6]/av:null;let k='';if(p>h)k='H';else if(p<l)k='L';else if(p>=h*0.98)k='N';else if(p<=l*1.02)k='M';return {r:r,k:k,h:h,l:l,vr:vr,ah:(p/h-1)*100,bl:(p/l-1)*100};});
  {const v0=all.map(function(x){return x.vr;}).filter(function(v){return v!=null&&v>0;}).sort(function(a,b){return a-b;});if(v0.length>=10){const md=v0[Math.floor(v0.length/2)];if(md>0)all.forEach(function(x){if(x.vr!=null)x.vr=x.vr/md;});}}
- all.forEach(function(x){const r=x.r,dn=x.k==='L',c=r[3]||0,rg=(r[4]||0)-(r[5]||0),ps=rg>0?(r[1]-r[5])/rg:null,e2=r[24],a9=r[8],a21=r[9],pc=r[7];
+ all.forEach(function(x){const r=x.r,dn=(x.k==='L'||x.k==='M'),c=r[3]||0,rg=(r[4]||0)-(r[5]||0),ps=rg>0?(r[1]-r[5])/rg:null,e2=r[24],a9=r[8],a21=r[9],pc=r[7];
   x.t=[['Vol',x.vr!=null&&x.vr>=1.5],['Day',dn?c<0:c>0],['Strong',ps!=null&&(dn?ps<=0.3:ps>=0.7)],['Trend',e2!=null&&a9!=null&&a21!=null&&(dn?(r[1]<e2&&a9<a21):(r[1]>e2&&a9>a21))],['Fresh',pc>0&&(dn?pc>=x.l:pc<=x.h)]];
   x.sc=x.t.filter(function(q){return q[1];}).length;});
  const sel=function(k){return all.filter(function(x){return x.k===k&&(!window.brGo||x.sc>=4);});};
- const nH=sel('H').length,nL=sel('L').length,nN=sel('N').length;
+ const nH=sel('H').length,nL=sel('L').length,nN=sel('N').length,nM=sel('M').length;
  bar.innerHTML='';fl.style.display='block';
  const ch=function(id,t,n){return '<button class="stchip'+(window.brF===id?' on':'')+'" onclick="window.brF=\''+id+'\';window.brSel=null;brDraw()">'+t+' '+n+'</button>';};
  const tg=function(on,t,js){return '<button class="stchip'+(on?' on':'')+'" onclick="'+js+';brDraw()">'+(on?'\u2713 ':'')+t+'</button>';};
- fl.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px">'+ch('H','High',nH)+ch('L','Low',nL)+ch('N','Near',nN)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+tg(window.brGo,'Good only (4+ of 5)','window.brGo=!window.brGo')+tg(window.brN,'Nifty 50','window.brN=!window.brN')+'</div>';
+ fl.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px">'+ch('H','High',nH)+ch('L','Low',nL)+ch('N','Near ▲',nN)+ch('M','Near ▼',nM)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+tg(window.brGo,'Good only (4+ of 5)','window.brGo=!window.brGo')+tg(window.brN,'Nifty 50','window.brN=!window.brN')+'</div>';
  if(!(window.heatAll||[]).length){rw.innerHTML='<div class="status" style="padding:10px">Collecting stock prices\u2026</div>';return;}
  if(!all.length){const hd=window.heatD||{};rw.innerHTML='<div class="status" style="padding:10px">Loading daily candles '+(hd.dn||0)+'/'+(hd.dtot||'?')+'\u2026 (20-day high/low needs them)</div>';document.getElementById('stNote').textContent='';return;}
- const a=sel(window.brF).sort(function(x,y){return (y.sc-x.sc)||(window.brF==='L'?x.bl-y.bl:y.ah-x.ah);});
+ const a=sel(window.brF).sort(function(x,y){return (y.sc-x.sc)||((window.brF==='L'||window.brF==='M')?x.bl-y.bl:y.ah-x.ah);});
  let h='<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:11px;color:#6f6878;padding:0 6px 4px"><span>Stock ('+a.length+')</span><span style="text-align:center">Score</span><span style="text-align:right">Price</span></div>';
  if(!a.length)h+='<div class="status" style="padding:10px">No stock here right now.'+(window.brGo?' Turn off \u201cGood only\u201d to see all.':'')+'</div>';
- a.forEach(function(x){const r=x.r,up=(r[3]||0)>=0,cl=up?'#087b42':'#c52b2b',kc=x.k==='L'?'#c52b2b':(x.k==='H'?'#087b42':'#6f6878');
-  const sub=window.brF==='L'?(Math.abs(x.bl).toFixed(2)+'% '+(x.bl<0?'below':'above')+' low '+f1(x.l)):(x.ah>=0?x.ah.toFixed(2)+'% above high '+f1(x.h):Math.abs(x.ah).toFixed(2)+'% under high '+f1(x.h));
+ a.forEach(function(x){const r=x.r,up=(r[3]||0)>=0,cl=up?'#087b42':'#c52b2b',kc=(x.k==='L'||x.k==='M')?'#c52b2b':(x.k==='H'?'#087b42':'#6f6878');
+  const sub=(window.brF==='L'||window.brF==='M')?(Math.abs(x.bl).toFixed(2)+'% '+(x.bl<0?'below':'above')+' low '+f1(x.l)):(x.ah>=0?x.ah.toFixed(2)+'% above high '+f1(x.h):Math.abs(x.ah).toFixed(2)+'% under high '+f1(x.h));
   const sc=x.sc>=4?'#087b42':(x.sc>=3?'#a66b00':'#6f6878');
   const badges=x.t.map(function(q){return '<span style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:9px;font-size:11px;font-weight:700;'+(q[1]?'background:#dff3e6;color:#087b42':'background:#eee;color:#8a8494')+'">'+(q[0]==='Vol'&&x.vr!=null?'Vol '+x.vr.toFixed(1)+'x':q[0])+'</span>';}).join('');
   const on=window.brSel===r[0];
@@ -1061,7 +1061,7 @@ function brDraw(){restoreDet();
    h+='<div style="margin-top:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px">'+g('20-day high',f1(x.h))+g('20-day low',f1(x.l))+g('Volume',x.vr==null?'\u2014':x.vr.toFixed(2)+'x normal')+g('Day high',f1(r[4]))+g('Day low',f1(r[5]))+g('Prev close',f1(r[7]))+'</div><div style="margin-top:6px"><button class="stchip" onclick="event.stopPropagation();try{navigator.clipboard.writeText(\''+hEsc(r[0])+'\');}catch(e){}">Copy</button></div>';}
   h+='</div>';});
  rw.innerHTML=h;
- document.getElementById('stNote').textContent='High = price above the highest price of the previous 20 days; Low = below the lowest; Near = within 2% under the high. Each stock gets a score out of 5, and green tags are passed: Vol (busier than normal, 1.5x+), Day (moving the same way today), Strong (price in the top 30% of today\u2019s range, bottom 30% for Low), Trend (above daily EMA 200 and EMA 9 above 21; reversed for Low), Fresh (yesterday was still inside the range, so the break is new). Best scores are on top. Not advice.';
+ document.getElementById('stNote').textContent='High = price above the highest price of the previous 20 days; Low = below the lowest; Near ▲ = within 2% under the high; Near ▼ = within 2% above the low. Each stock gets a score out of 5, and green tags are passed: Vol (busier than normal, 1.5x+), Day (moving the same way today), Strong (price in the top 30% of today\u2019s range, bottom 30% for Low), Trend (above daily EMA 200 and EMA 9 above 21; reversed for Low), Fresh (yesterday was still inside the range, so the break is new). Best scores are on top. Not advice.';
 }
 function stDraw(){restoreDet();if(window.stMode==='stocks'){const t0=document.getElementById('stTf');if(t0){t0.style.display='none';t0.innerHTML='';}}
  if(window.stMode==='cross'){btDraw();btLoad();}else{const e0=document.getElementById('stBt');if(e0)e0.innerHTML='';}
